@@ -1249,6 +1249,7 @@
   <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
   <script>
     // ==================== CONSTANTS & MASTER DATA ====================
+    const STORAGE_KEY = 'BAKMI_ALFA_POS_STATE_V1';
     const EXPENSE_INGREDIENTS = [
       'Beras', 'Bihun', 'Kwetiau', 'Mie Atom', 'Mie Ayam', 'Pangsit', 'Tofu',
       'Ayam Ekoran', 'Ayam Fillet', 'Cumi', 'Udang', 'Baso Ikan', 'Baso Sapi',
@@ -1364,6 +1365,51 @@
       // Key: `${branch}__${YYYY-MM}` -> { openingBalance: Number, entries: { 'YYYY-MM-DD': { cashIn, cashOut, note } } }
       cashLedger: {}
     };
+
+    // ==================== PERSISTENCE (LOCAL STORAGE + AUTO CLOUD SYNC) ====================
+    function saveLocalState() {
+      try {
+        const persistable = {
+          branches: state.branches,
+          appsScriptUrl: state.appsScriptUrl,
+          branchSettings: state.branchSettings,
+          users: state.users,
+          categories: state.categories,
+          menus: state.menus,
+          transactions: state.transactions,
+          expenses: state.expenses,
+          onlineSales: state.onlineSales,
+          cashLedger: state.cashLedger
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
+      } catch (err) {
+        console.error('Gagal menyimpan ke localStorage:', err);
+      }
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          if (Array.isArray(saved.branches) && saved.branches.length) state.branches = saved.branches;
+          if (typeof saved.appsScriptUrl === 'string') state.appsScriptUrl = saved.appsScriptUrl;
+          if (saved.branchSettings) state.branchSettings = saved.branchSettings;
+          if (Array.isArray(saved.users) && saved.users.length) state.users = saved.users;
+          if (Array.isArray(saved.categories) && saved.categories.length) state.categories = saved.categories;
+          if (Array.isArray(saved.menus) && saved.menus.length) state.menus = saved.menus;
+          if (Array.isArray(saved.transactions)) state.transactions = saved.transactions;
+          if (Array.isArray(saved.expenses)) state.expenses = saved.expenses;
+          if (Array.isArray(saved.onlineSales)) state.onlineSales = saved.onlineSales;
+          if (saved.cashLedger) state.cashLedger = saved.cashLedger;
+          return true;
+        }
+      } catch (err) {
+        console.error('Gagal memuat localStorage:', err);
+      }
+      return false;
+    }
 
     function getActiveBranchKey() {
       return state.selectedBranch === 'ALL' ? state.branches[0] : state.selectedBranch;
@@ -1589,6 +1635,7 @@
 
     // ==================== GOOGLE APPS SCRIPT API SYNC ====================
     async function postToGoogleSheets(action, data) {
+      saveLocalState();
       if (!state.appsScriptUrl) return;
       try {
         await fetch(state.appsScriptUrl, {
@@ -1602,12 +1649,12 @@
       }
     }
 
-    async function syncFromGoogleSheets() {
+    async function syncFromGoogleSheets(silent = false) {
       if (!state.appsScriptUrl) {
-        showToast('URL Apps Script belum diisi.', 'warning');
+        if (!silent) showToast('URL Apps Script belum diisi.', 'warning');
         return;
       }
-      showToast('Menyinkronkan data dari Google Spreadsheet...', 'info');
+      if (!silent) showToast('Menyinkronkan data dari Google Spreadsheet...', 'info');
       try {
         const res = await fetch(state.appsScriptUrl);
         const json = await res.json();
@@ -1616,22 +1663,25 @@
           if (json.users?.length) state.users = json.users;
           if (json.categories?.length) state.categories = json.categories;
           if (json.menus?.length) state.menus = json.menus;
-          if (json.transactions?.length) state.transactions = json.transactions;
-          if (json.expenses?.length) state.expenses = json.expenses;
-          if (json.onlineSales?.length) state.onlineSales = json.onlineSales;
+          if (Array.isArray(json.transactions)) state.transactions = json.transactions;
+          if (Array.isArray(json.expenses)) state.expenses = json.expenses;
+          if (Array.isArray(json.onlineSales)) state.onlineSales = json.onlineSales;
           if (json.cashLedger) state.cashLedger = json.cashLedger;
           if (json.branchSettings) state.branchSettings = { ...state.branchSettings, ...json.branchSettings };
-          populateBranchSelectors();
-          refreshAllViews();
-          showToast('Sinkronisasi Spreadsheet berhasil!', 'success');
+          saveLocalState();
+          if (state.currentUser) {
+            populateBranchSelectors();
+            refreshAllViews();
+          }
+          if (!silent) showToast('Sinkronisasi Spreadsheet berhasil!', 'success');
         }
       } catch (err) {
-        showToast('Gagal mengambil data Spreadsheet. Pastikan deployment Web App "Anyone".', 'error');
+        if (!silent) showToast('Gagal mengambil data Spreadsheet. Pastikan deployment Web App "Anyone".', 'error');
       }
     }
 
     // ==================== AUTHENTICATION & RBAC ====================
-    document.getElementById('login-form').addEventListener('submit', (e) => {
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const uname = document.getElementById('login-username').value.trim().toLowerCase();
       const pass = document.getElementById('login-password').value.trim();
@@ -1652,6 +1702,11 @@
       populateBranchSelectors();
       navigateTo('pos');
       showToast(`Selamat datang, ${found.name}!`, 'success');
+
+      // Tarik pembaruan terbaru dari Google Sheets di latar belakang jika sudah terhubung
+      if (state.appsScriptUrl) {
+        await syncFromGoogleSheets(true);
+      }
     });
 
     function setupRoleAccess() {
@@ -3427,9 +3482,10 @@
     async function saveAppsScriptUrl() {
       if (!isAdminUser()) return;
       state.appsScriptUrl = document.getElementById('set-apps-script-url').value.trim();
+      saveLocalState();
       showToast('URL Google Apps Script disimpan!', 'success');
       if (state.appsScriptUrl) {
-        await syncFromGoogleSheets();
+        await syncFromGoogleSheets(false);
       }
     }
 
@@ -3702,11 +3758,22 @@
     }
 
     // ==================== INITIALIZATION ====================
-    window.addEventListener('DOMContentLoaded', () => {
-      seedDummyData();
+    window.addEventListener('DOMContentLoaded', async () => {
+      const hasSavedData = loadLocalState();
+      if (!hasSavedData) {
+        seedDummyData();
+        saveLocalState();
+      } else {
+        state.branches.forEach(b => getBranchConfig(b));
+      }
       initIngredientsDatalist();
       addExpenseRow();
       lucide.createIcons();
+
+      // Jika URL Apps Script tersimpan, tarik data terbaru (termasuk user/password terbaru) sebelum login
+      if (state.appsScriptUrl) {
+        await syncFromGoogleSheets(true);
+      }
     });
   </script>
 </body>
