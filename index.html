@@ -280,7 +280,7 @@
           <!-- Category Pills -->
           <div id="pos-category-pills" class="flex items-center gap-2 overflow-x-auto pb-2.5 mb-3 shrink-0 no-scrollbar"></div>
 
-          <!-- Menu Grid (Compact Cards: Photo Left, Name Top-Right, Price Bottom-Left, '+' Button Bottom-Right) -->
+          <!-- Menu Grid -->
           <div id="pos-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 overflow-y-auto pr-1 pb-24 lg:pb-4 flex-1 content-start"></div>
         </div>
 
@@ -1277,16 +1277,30 @@
       return getTodayStr().slice(0, 7);
     }
 
+    function normalizeDateStr(val) {
+      if (!val) return getTodayStr();
+      const str = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const offset = d.getTimezoneOffset() * 60000;
+        return new Date(d.getTime() - offset).toISOString().split('T')[0];
+      }
+      return str.slice(0, 10);
+    }
+
     function defaultBranchConfig(branchName) {
       return {
-        restaurantName: 'BAKMI ALFA',
-        address: branchName === 'Bakmi Alfa – Barito'
-          ? 'Jl. Barito Raya No. 45, Jakarta Selatan'
-          : branchName === 'Bakmi Alfa – Kemakmuran'
-            ? 'Jl. Kemakmuran Raya No. 18, Depok'
-            : 'Jl. Nusantara Raya No. 72, Depok Jaya',
-        phone: '0812-8899-7766',
-        footerMessage: 'Terima kasih atas kunjungan Anda! Selamat menikmati hidangan kami.',
+        restoName: branchName === 'ALL' ? 'BAKMI ALFA (PUSAT)' : branchName.toUpperCase(),
+        restoAddress: branchName.includes('Barito')
+          ? 'Jl. Barito II No. 15, Kebayoran Baru, Jakarta Selatan'
+          : branchName.includes('Kemakmuran')
+            ? 'Jl. Kemakmuran Raya No. 42, Depok Tengah'
+            : branchName.includes('Depok Jaya')
+              ? 'Jl. Nusantara Raya No. 88, Depok Jaya'
+              : 'Jl. Raya Bakmi Alfa Pusat, Jakarta',
+        restoPhone: '021-7208899',
+        restoFooter: 'Terima kasih atas kunjungan Anda!\nSelamat menikmati hidangan Bakmi Alfa.',
         taxEnabled: false,
         taxPercent: 0,
         serviceEnabled: false,
@@ -1297,55 +1311,115 @@
     }
 
     // ==================== APPLICATION STATE ====================
-    let state = {
-      branches: [
-        'Bakmi Alfa – Barito',
-        'Bakmi Alfa – Kemakmuran',
-        'Bakmi Alfa – Depok Jaya'
-      ],
+    const state = {
       currentUser: null,
       activePage: 'pos',
       selectedBranch: 'Bakmi Alfa – Barito',
-      posCategory: 'Semua',
+      posCategory: 'ALL',
       posSearch: '',
       orderType: 'Dine-in',
       cart: [],
       discountType: 'nominal',
       discountValue: 0,
-      selectedPayMethod: 'Tunai',
+      paymentMethod: 'Tunai',
+
+      branches: [
+        { id: 'br-1', name: 'Bakmi Alfa – Barito' },
+        { id: 'br-2', name: 'Bakmi Alfa – Kemakmuran' },
+        { id: 'br-3', name: 'Bakmi Alfa – Depok Jaya' }
+      ],
+      users: [
+        { id: 'u-1', username: 'admin', password: '123', role: 'admin', branch: 'ALL', name: 'Administrator Pusat' },
+        { id: 'u-2', username: 'barito', password: '123', role: 'branch', branch: 'Bakmi Alfa – Barito', name: 'Kasir Barito' },
+        { id: 'u-3', username: 'kemakmuran', password: '123', role: 'branch', branch: 'Bakmi Alfa – Kemakmuran', name: 'Kasir Kemakmuran' },
+        { id: 'u-4', username: 'depokjaya', password: '123', role: 'branch', branch: 'Bakmi Alfa – Depok Jaya', name: 'Kasir Depok Jaya' }
+      ],
+      categories: [],
+      menus: [],
+      transactions: [],
+      expenses: [],
+      onlineSales: [],
+      cashLedger: {},
+      branchSettings: {},
       appsScriptUrl: '',
-      // Active hardware connection in current browser session
-      printerHardware: {
-        connected: false,
-        type: null, // 'USB' | 'BLUETOOTH' | 'WIFI'
-        deviceName: '',
+
+      printer: {
+        type: null,
+        name: 'Tidak Tersambung',
         usbDevice: null,
         btCharacteristic: null
-      },
-      // Per-branch settings map
-      branchSettings: {},
-      users: [
-        { id: 'u-1', username: 'admin', password: 'admin123', role: 'admin', branch: 'ALL', name: 'Administrator Pusat' },
-        { id: 'u-2', username: 'barito', password: '123456', role: 'branch', branch: 'Bakmi Alfa – Barito', name: 'Kasir Barito' },
-        { id: 'u-3', username: 'kemakmuran', password: '123456', role: 'branch', branch: 'Bakmi Alfa – Kemakmuran', name: 'Kasir Kemakmuran' },
-        { id: 'u-4', username: 'depokjaya', password: '123456', role: 'branch', branch: 'Bakmi Alfa – Depok Jaya', name: 'Kasir Depok Jaya' }
-      ],
-      categories: [
-        { id: 'cat-1', branch: 'ALL', name: 'Bakmi', sortOrder: 1 },
-        { id: 'cat-2', branch: 'ALL', name: 'Nasi', sortOrder: 2 },
-        { id: 'cat-3', branch: 'ALL', name: 'Kwetiau', sortOrder: 3 },
-        { id: 'cat-4', branch: 'ALL', name: 'Bihun', sortOrder: 4 },
-        { id: 'cat-5', branch: 'ALL', name: 'Pangsit', sortOrder: 5 },
-        { id: 'cat-6', branch: 'ALL', name: 'Sapo Tahu', sortOrder: 6 },
-        { id: 'cat-7', branch: 'ALL', name: 'Ayam', sortOrder: 7 },
-        { id: 'cat-8', branch: 'ALL', name: 'Cumi', sortOrder: 8 },
-        { id: 'cat-9', branch: 'ALL', name: 'Udang', sortOrder: 9 },
-        { id: 'cat-10', branch: 'ALL', name: 'Minuman', sortOrder: 10 },
-        { id: 'cat-11', branch: 'ALL', name: 'Lain-lain', sortOrder: 11 }
-      ],
-      menus: [
-        { id: 'm-1', branch: 'ALL', name: 'Bakmi Alfa Spesial Komplit', category: 'Bakmi', price: 35000, branchPrices: { 'Bakmi Alfa – Barito': 36000 }, image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=300&q=80', sortOrder: 1 },
-        { id: 'm-2', branch: 'ALL', name: 'Bakmi Ayam Jamur Pangsit', category: 'Bakmi', price: 28000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1552611052-33e04de081de?w=300&q=80', sortOrder: 2 },
+      }
+    };
+
+    // ==================== PERSISTENCE (LOCALSTORAGE + GOOGLE SHEETS) ====================
+    function saveLocalState() {
+      try {
+        const snapshot = {
+          branches: state.branches,
+          users: state.users,
+          categories: state.categories,
+          menus: state.menus,
+          transactions: state.transactions,
+          expenses: state.expenses,
+          onlineSales: state.onlineSales,
+          cashLedger: state.cashLedger,
+          branchSettings: state.branchSettings,
+          appsScriptUrl: state.appsScriptUrl
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      } catch (e) {
+        console.warn('Gagal menyimpan ke localStorage:', e);
+      }
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (saved.branches?.length) state.branches = saved.branches;
+        if (saved.users?.length) state.users = saved.users;
+        if (saved.categories?.length) state.categories = saved.categories;
+        if (saved.menus?.length) state.menus = saved.menus;
+        if (Array.isArray(saved.transactions)) state.transactions = saved.transactions;
+        if (Array.isArray(saved.expenses)) state.expenses = saved.expenses;
+        if (Array.isArray(saved.onlineSales)) state.onlineSales = saved.onlineSales;
+        if (saved.cashLedger) state.cashLedger = saved.cashLedger;
+        if (saved.branchSettings) state.branchSettings = saved.branchSettings;
+        if (saved.appsScriptUrl) state.appsScriptUrl = saved.appsScriptUrl;
+        return true;
+      } catch (e) {
+        console.warn('Gagal memuat dari localStorage:', e);
+        return false;
+      }
+    }
+
+    // ==================== SEED DUMMY DATA ====================
+    function seedDummyData() {
+      const today = getTodayStr();
+      state.branches.forEach(b => {
+        if (!state.branchSettings[b.name]) {
+          state.branchSettings[b.name] = defaultBranchConfig(b.name);
+        }
+      });
+      if (!state.branchSettings['ALL']) {
+        state.branchSettings['ALL'] = defaultBranchConfig('ALL');
+      }
+
+      const defaultCats = [
+        'Bakmi', 'Nasi', 'Kwetiau', 'Bihun', 'Pangsit',
+        'Sapo Tahu', 'Ayam', 'Cumi', 'Udang', 'Minuman', 'Lain-lain'
+      ];
+      state.categories = defaultCats.map((name, idx) => ({
+        id: 'cat-' + (idx + 1),
+        branch: 'ALL',
+        name,
+        sortOrder: idx + 1
+      }));
+
+      state.menus = [
+        { id: 'm-1', branch: 'ALL', name: 'Bakmi Alfa Spesial Komplit', category: 'Bakmi', price: 35000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=300&q=80', sortOrder: 1 },
+        { id: 'm-2', branch: 'ALL', name: 'Bakmi Ayam Jamur Pangsit', category: 'Bakmi', price: 28000, branchPrices: { 'Bakmi Alfa – Barito': 30000 }, image: 'https://images.unsplash.com/photo-1552611052-33e04de081de?w=300&q=80', sortOrder: 2 },
         { id: 'm-3', branch: 'ALL', name: 'Bakmi Goreng Seafood Spesial', category: 'Bakmi', price: 38000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?w=300&q=80', sortOrder: 3 },
         { id: 'm-4', branch: 'ALL', name: 'Nasi Goreng Yangzhou Alfa', category: 'Nasi', price: 32000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=300&q=80', sortOrder: 4 },
         { id: 'm-5', branch: 'ALL', name: 'Kwetiau Siram Sapi', category: 'Kwetiau', price: 36000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=300&q=80', sortOrder: 5 },
@@ -1358,99 +1432,61 @@
         { id: 'm-12', branch: 'ALL', name: 'Es Jeruk Peras Murni', category: 'Minuman', price: 12000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?w=300&q=80', sortOrder: 12 },
         { id: 'm-13', branch: 'ALL', name: 'Es Teh Manis Jumbo', category: 'Minuman', price: 8000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=300&q=80', sortOrder: 13 },
         { id: 'm-14', branch: 'ALL', name: 'Bakso Sapi Kuah (5 Butir)', category: 'Lain-lain', price: 18000, branchPrices: {}, image: 'https://images.unsplash.com/photo-1529042410759-befb1204b468?w=300&q=80', sortOrder: 14 }
-      ],
-      transactions: [],
-      expenses: [],
-      onlineSales: [],
-      // Key: `${branch}__${YYYY-MM}` -> { openingBalance: Number, entries: { 'YYYY-MM-DD': { cashIn, cashOut, note } } }
-      cashLedger: {}
-    };
-
-    // ==================== PERSISTENCE (LOCAL STORAGE + AUTO CLOUD SYNC) ====================
-    function saveLocalState() {
-      try {
-        const persistable = {
-          branches: state.branches,
-          appsScriptUrl: state.appsScriptUrl,
-          branchSettings: state.branchSettings,
-          users: state.users,
-          categories: state.categories,
-          menus: state.menus,
-          transactions: state.transactions,
-          expenses: state.expenses,
-          onlineSales: state.onlineSales,
-          cashLedger: state.cashLedger
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
-      } catch (err) {
-        console.error('Gagal menyimpan ke localStorage:', err);
-      }
-    }
-
-    function loadLocalState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return false;
-        const saved = JSON.parse(raw);
-        if (saved && typeof saved === 'object') {
-          if (Array.isArray(saved.branches) && saved.branches.length) state.branches = saved.branches;
-          if (typeof saved.appsScriptUrl === 'string') state.appsScriptUrl = saved.appsScriptUrl;
-          if (saved.branchSettings) state.branchSettings = saved.branchSettings;
-          if (Array.isArray(saved.users) && saved.users.length) state.users = saved.users;
-          if (Array.isArray(saved.categories) && saved.categories.length) state.categories = saved.categories;
-          if (Array.isArray(saved.menus) && saved.menus.length) state.menus = saved.menus;
-          if (Array.isArray(saved.transactions)) state.transactions = saved.transactions;
-          if (Array.isArray(saved.expenses)) state.expenses = saved.expenses;
-          if (Array.isArray(saved.onlineSales)) state.onlineSales = saved.onlineSales;
-          if (saved.cashLedger) state.cashLedger = saved.cashLedger;
-          return true;
-        }
-      } catch (err) {
-        console.error('Gagal memuat localStorage:', err);
-      }
-      return false;
-    }
-
-    function getActiveBranchKey() {
-      return state.selectedBranch === 'ALL' ? state.branches[0] : state.selectedBranch;
-    }
-
-    function getBranchConfig(branchName) {
-      const target = branchName && branchName !== 'ALL' ? branchName : state.branches[0];
-      if (!state.branchSettings[target]) {
-        state.branchSettings[target] = defaultBranchConfig(target);
-      }
-      return state.branchSettings[target];
-    }
-
-    function getMenuEffectivePrice(menu, branchName) {
-      const b = branchName && branchName !== 'ALL' ? branchName : state.branches[0];
-      if (menu.branchPrices && menu.branchPrices[b] !== undefined && menu.branchPrices[b] !== '') {
-        return Number(menu.branchPrices[b]);
-      }
-      return Number(menu.price || 0);
-    }
-
-    function isAdminUser() {
-      return state.currentUser && (state.currentUser.role === 'admin' || state.currentUser.branch === 'ALL');
-    }
-
-    // ==================== INITIAL DUMMY DATA ====================
-    function seedDummyData() {
-      state.branches.forEach(b => getBranchConfig(b));
-      const today = getTodayStr();
-      const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      ];
 
       state.transactions = [
         {
           invoice: 'INV-' + today.replace(/-/g, '') + '-001',
-          timestamp: today + ' ' + nowTime,
+          timestamp: today + ' 10:15:00',
           dateStr: today,
           branch: 'Bakmi Alfa – Barito',
           orderType: 'Dine-in',
           items: [
-            { id: 'm-1', name: 'Bakmi Alfa Spesial Komplit', price: 36000, qty: 2, note: '1 tidak pedas' },
-            { id: 'm-12', name: 'Es Jeruk Peras Murni', price: 12000, qty: 2, note: '' }
+            { menuId: 'm-1', name: 'Bakmi Alfa Spesial Komplit', price: 35000, qty: 2, note: 'Pangsit pisah' },
+            { menuId: 'm-12', name: 'Es Jeruk Peras Murni', price: 12000, qty: 2, note: '' }
+          ],
+          totalQty: 4,
+          subtotal: 94000,
+          taxAmount: 0,
+          serviceAmount: 0,
+          discountAmount: 0,
+          grandTotal: 94000,
+          paymentMethod: 'Tunai',
+          cashReceived: 100000,
+          changeAmount: 6000,
+          status: 'Selesai'
+        },
+        {
+          invoice: 'INV-' + today.replace(/-/g, '') + '-002',
+          timestamp: today + ' 11:30:00',
+          dateStr: today,
+          branch: 'Bakmi Alfa – Kemakmuran',
+          orderType: 'Takeaway',
+          items: [
+            { menuId: 'm-4', name: 'Nasi Goreng Yangzhou Alfa', price: 32000, qty: 1, note: 'Pedas sedang' },
+            { menuId: 'm-7', name: 'Pangsit Kuah Udang (5 Pcs)', price: 22000, qty: 1, note: '' }
+          ],
+          totalQty: 2,
+          subtotal: 54000,
+          taxAmount: 0,
+          serviceAmount: 0,
+          discountAmount: 4000,
+          grandTotal: 50000,
+          paymentMethod: 'QRIS',
+          cashReceived: 50000,
+          changeAmount: 0,
+          status: 'Selesai'
+        },
+        {
+          invoice: 'INV-' + today.replace(/-/g, '') + '-003',
+          timestamp: today + ' 12:10:00',
+          dateStr: today,
+          branch: 'Bakmi Alfa – Depok Jaya',
+          orderType: 'Dine-in',
+          items: [
+            { menuId: 'm-8', name: 'Sapo Tahu Seafood', price: 42000, qty: 1, note: '' },
+            { menuId: 'm-9', name: 'Ayam Goreng Mentega', price: 38000, qty: 1, note: '' },
+            { menuId: 'm-13', name: 'Es Teh Manis Jumbo', price: 8000, qty: 2, note: 'Es sedikit' }
           ],
           totalQty: 4,
           subtotal: 96000,
@@ -1458,51 +1494,8 @@
           serviceAmount: 0,
           discountAmount: 0,
           grandTotal: 96000,
-          paymentMethod: 'Tunai',
-          cashReceived: 100000,
-          changeAmount: 4000,
-          status: 'Selesai'
-        },
-        {
-          invoice: 'INV-' + today.replace(/-/g, '') + '-002',
-          timestamp: today + ' ' + nowTime,
-          dateStr: today,
-          branch: 'Bakmi Alfa – Kemakmuran',
-          orderType: 'Takeaway',
-          items: [
-            { id: 'm-4', name: 'Nasi Goreng Yangzhou Alfa', price: 32000, qty: 2, note: 'Pedas sedang' },
-            { id: 'm-7', name: 'Pangsit Kuah Udang (5 Pcs)', price: 22000, qty: 1, note: 'Kuah dipisah' }
-          ],
-          totalQty: 3,
-          subtotal: 86000,
-          taxAmount: 0,
-          serviceAmount: 0,
-          discountAmount: 6000,
-          grandTotal: 80000,
-          paymentMethod: 'Tunai',
-          cashReceived: 100000,
-          changeAmount: 20000,
-          status: 'Selesai'
-        },
-        {
-          invoice: 'INV-' + today.replace(/-/g, '') + '-003',
-          timestamp: today + ' ' + nowTime,
-          dateStr: today,
-          branch: 'Bakmi Alfa – Depok Jaya',
-          orderType: 'Dine-in',
-          items: [
-            { id: 'm-8', name: 'Sapo Tahu Seafood', price: 42000, qty: 1, note: '' },
-            { id: 'm-10', name: 'Cumi Goreng Tepung Crispy', price: 44000, qty: 1, note: '' },
-            { id: 'm-13', name: 'Es Teh Manis Jumbo', price: 8000, qty: 2, note: '' }
-          ],
-          totalQty: 4,
-          subtotal: 102000,
-          taxAmount: 0,
-          serviceAmount: 0,
-          discountAmount: 0,
-          grandTotal: 102000,
-          paymentMethod: 'QRIS',
-          cashReceived: 102000,
+          paymentMethod: 'Kartu Debit/Kredit',
+          cashReceived: 96000,
           changeAmount: 0,
           status: 'Selesai'
         }
@@ -1514,10 +1507,11 @@
           dateStr: today,
           branch: 'Bakmi Alfa – Barito',
           items: [
-            { name: 'Mie Ayam', qty: 5, price: 65000 },
-            { name: 'Ayam Fillet', qty: 2, price: 85000 }
+            { name: 'Mie Ayam', qty: 5, price: 150000 },
+            { name: 'Ayam Fillet', qty: 3, price: 165000 },
+            { name: 'Sawi Ijo', qty: 2, price: 20000 }
           ],
-          totalAmount: 150000
+          totalAmount: 335000
         }
       ];
 
@@ -1535,7 +1529,7 @@
         {
           id: 'on-2',
           dateStr: today,
-          branch: 'Bakmi Alfa – Barito',
+          branch: 'Bakmi Alfa – Kemakmuran',
           platform: 'GrabFood',
           grossSales: 320000,
           qrisAmount: 0,
@@ -1543,52 +1537,46 @@
           netSell: 256000
         }
       ];
-
-      // Sample Cash Ledger for Barito this month
-      const curMonth = getCurrentMonthStr();
-      state.cashLedger[`Bakmi Alfa – Barito__${curMonth}`] = {
-        openingBalance: 1000000,
-        entries: {
-          [today]: { cashIn: 0, cashOut: 0, note: 'Kas operasional harian' }
-        }
-      };
     }
 
-    // ==================== HELPER FUNCTIONS ====================
+    // ==================== HELPER UTILITIES ====================
     function formatRupiah(num) {
       const val = Math.round(Number(num) || 0);
-      const sign = val < 0 ? '-' : '';
-      return sign + 'Rp ' + Math.abs(val).toLocaleString('id-ID');
+      return 'Rp ' + val.toLocaleString('id-ID');
     }
 
-    function showToast(message, type = 'info') {
+    function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       const colors = {
-        success: 'bg-emerald-600 text-white border-emerald-700',
-        error: 'bg-red-600 text-white border-red-700',
-        warning: 'bg-amber-500 text-white border-amber-600',
-        info: 'bg-slate-900 text-white border-slate-800'
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-brand-600 text-white',
+        warning: 'bg-amber-500 text-white'
       };
-      const icons = {
-        success: 'check-circle-2',
-        error: 'alert-circle',
-        warning: 'alert-triangle',
-        info: 'info'
-      };
-      const toast = document.createElement('div');
-      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-xl border text-sm font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
-      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-5 h-5 shrink-0"></i><span>${message}</span>`;
-      container.appendChild(toast);
-      lucide.createIcons();
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3.5 rounded-2xl shadow-xl font-bold text-sm flex items-center gap-2.5 pointer-events-auto transform transition-all duration-300`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
       setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(-10px)';
-        setTimeout(() => toast.remove(), 300);
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 300);
       }, 3200);
     }
 
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
     function showConfirmDialog({ title, message, confirmText = 'Ya, Lanjutkan', isDanger = false, onConfirm }) {
-      const modal = document.getElementById('confirm-dialog-modal');
       document.getElementById('confirm-dialog-title').textContent = title;
       document.getElementById('confirm-dialog-message').textContent = message;
       const yesBtn = document.getElementById('confirm-dialog-yes');
@@ -1603,37 +1591,42 @@
         iconBox.className = 'w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto';
       }
 
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      const cleanup = () => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        yesBtn.onclick = null;
-        document.getElementById('confirm-dialog-cancel').onclick = null;
-      };
-
+      const cleanup = () => closeModal('confirm-dialog-modal');
       document.getElementById('confirm-dialog-cancel').onclick = cleanup;
       yesBtn.onclick = () => {
         cleanup();
         if (onConfirm) onConfirm();
       };
+      openModal('confirm-dialog-modal');
     }
 
-    function openModal(id) {
-      const el = document.getElementById(id);
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-      lucide.createIcons();
+    function isAdminUser() {
+      return state.currentUser && state.currentUser.role === 'admin';
     }
 
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      el.classList.add('hidden');
-      el.classList.remove('flex');
+    function getActiveBranchForWrite() {
+      if (state.selectedBranch === 'ALL') {
+        return state.branches[0]?.name || 'Bakmi Alfa – Barito';
+      }
+      return state.selectedBranch;
     }
 
-    // ==================== GOOGLE APPS SCRIPT API SYNC ====================
+    function getBranchConfig(branchName) {
+      const key = (!branchName || branchName === 'ALL') ? (state.branches[0]?.name || 'Bakmi Alfa – Barito') : branchName;
+      if (!state.branchSettings[key]) {
+        state.branchSettings[key] = defaultBranchConfig(key);
+      }
+      return state.branchSettings[key];
+    }
+
+    function getMenuPriceForBranch(menu, branchName) {
+      if (branchName && branchName !== 'ALL' && menu.branchPrices && menu.branchPrices[branchName] !== undefined) {
+        return Number(menu.branchPrices[branchName]);
+      }
+      return Number(menu.price) || 0;
+    }
+
+    // ==================== GOOGLE APPS SCRIPT SYNC ====================
     async function postToGoogleSheets(action, data) {
       saveLocalState();
       if (!state.appsScriptUrl) return;
@@ -1641,134 +1634,186 @@
         await fetch(state.appsScriptUrl, {
           method: 'POST',
           mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ action, data })
         });
       } catch (err) {
-        console.error('Apps Script Sync Error:', err);
+        console.warn('Apps Script sync warning:', err);
       }
     }
 
     async function syncFromGoogleSheets(silent = false) {
       if (!state.appsScriptUrl) {
-        if (!silent) showToast('URL Apps Script belum diisi.', 'warning');
+        if (!silent) showToast('URL Apps Script belum diisi di Pengaturan', 'warning');
         return;
       }
-      if (!silent) showToast('Menyinkronkan data dari Google Spreadsheet...', 'info');
       try {
+        if (!silent) showToast('Menarik data terbaru dari Spreadsheet...', 'info');
         const res = await fetch(state.appsScriptUrl);
         const json = await res.json();
         if (json.status === 'success') {
-          if (json.branches?.length) state.branches = json.branches.map(b => b.name);
+          if (json.branches?.length) state.branches = json.branches;
           if (json.users?.length) state.users = json.users;
           if (json.categories?.length) state.categories = json.categories;
           if (json.menus?.length) state.menus = json.menus;
-          if (Array.isArray(json.transactions)) state.transactions = json.transactions;
-          if (Array.isArray(json.expenses)) state.expenses = json.expenses;
-          if (Array.isArray(json.onlineSales)) state.onlineSales = json.onlineSales;
+          if (Array.isArray(json.transactions)) {
+            state.transactions = json.transactions.map(t => ({
+              ...t,
+              dateStr: normalizeDateStr(t.dateStr),
+              items: Array.isArray(t.items) ? t.items : (typeof t.itemsJson === 'string' ? JSON.parse(t.itemsJson || '[]') : [])
+            }));
+          }
+          if (Array.isArray(json.expenses)) {
+            state.expenses = json.expenses.map(ex => ({
+              ...ex,
+              dateStr: normalizeDateStr(ex.dateStr),
+              items: Array.isArray(ex.items) ? ex.items : (typeof ex.itemsJson === 'string' ? JSON.parse(ex.itemsJson || '[]') : []),
+              totalAmount: Number(ex.totalAmount) || 0
+            }));
+          }
+          if (Array.isArray(json.onlineSales)) {
+            state.onlineSales = json.onlineSales.map(o => ({
+              ...o,
+              dateStr: normalizeDateStr(o.dateStr),
+              grossSales: Number(o.grossSales) || 0,
+              qrisAmount: Number(o.qrisAmount) || 0,
+              voucherAmount: Number(o.voucherAmount) || 0,
+              netSell: Number(o.netSell) || 0
+            }));
+          }
           if (json.cashLedger) state.cashLedger = json.cashLedger;
           if (json.branchSettings) state.branchSettings = { ...state.branchSettings, ...json.branchSettings };
           saveLocalState();
-          if (state.currentUser) {
-            populateBranchSelectors();
-            refreshAllViews();
-          }
-          if (!silent) showToast('Sinkronisasi Spreadsheet berhasil!', 'success');
+          refreshAllViews();
+          if (!silent) showToast('Sinkronisasi Google Spreadsheet berhasil!', 'success');
         }
       } catch (err) {
-        if (!silent) showToast('Gagal mengambil data Spreadsheet. Pastikan deployment Web App "Anyone".', 'error');
+        if (!silent) showToast('Gagal terhubung ke Apps Script. Periksa URL & akses deployment.', 'error');
       }
     }
 
-    // ==================== AUTHENTICATION & RBAC ====================
-    document.getElementById('login-form').addEventListener('submit', async (e) => {
+    // ==================== AUTHENTICATION & NAVIGATION ====================
+    document.getElementById('login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      const uname = document.getElementById('login-username').value.trim().toLowerCase();
-      const pass = document.getElementById('login-password').value.trim();
+      const uname = document.getElementById('login-username').value.trim();
+      const pwd = document.getElementById('login-password').value.trim();
 
-      const found = state.users.find(u => u.username.toLowerCase() === uname && String(u.password) === pass);
+      if (state.appsScriptUrl) {
+        await syncFromGoogleSheets(true);
+      }
+
+      const found = state.users.find(u => u.username.toLowerCase() === uname.toLowerCase() && String(u.password) === pwd);
       if (!found) {
         showToast('Username atau Password salah!', 'error');
         return;
       }
 
       state.currentUser = found;
-      state.selectedBranch = found.branch === 'ALL' ? 'ALL' : found.branch;
+      state.selectedBranch = found.role === 'admin' ? 'ALL' : found.branch;
 
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
-      setupRoleAccess();
+      setupRoleBasedUI();
       populateBranchSelectors();
       navigateTo('pos');
       showToast(`Selamat datang, ${found.name}!`, 'success');
-
-      // Tarik pembaruan terbaru dari Google Sheets di latar belakang jika sudah terhubung
-      if (state.appsScriptUrl) {
-        await syncFromGoogleSheets(true);
-      }
     });
 
-    function setupRoleAccess() {
-      const user = state.currentUser;
+    function setupRoleBasedUI() {
+      const u = state.currentUser;
       const admin = isAdminUser();
+      document.getElementById('sidebar-user-name').textContent = u.name;
+      document.getElementById('sidebar-user-role').textContent = admin ? 'Administrator (Semua Cabang)' : u.branch;
+      document.getElementById('sidebar-user-avatar').textContent = u.name.slice(0, 2).toUpperCase();
 
-      document.getElementById('sidebar-user-name').textContent = user.name;
-      document.getElementById('sidebar-user-role').textContent = admin ? 'Admin (Semua Cabang)' : user.branch;
-      document.getElementById('sidebar-user-avatar').textContent = user.name.substring(0, 2).toUpperCase();
-
-      // Module 6 (Laporan) is Admin Only
-      const reportsNavBtn = document.getElementById('nav-reports-btn');
-      reportsNavBtn.classList.toggle('hidden', !admin);
-
-      // Module 7 Admin-only cards (Branches, RBAC Users, Google Spreadsheet)
-      document.getElementById('admin-only-settings-column').classList.toggle('hidden', !admin);
+      const reportBtn = document.getElementById('nav-reports-btn');
+      if (admin) {
+        reportBtn.classList.remove('hidden');
+        document.getElementById('admin-only-settings-column').classList.remove('hidden');
+      } else {
+        reportBtn.classList.add('hidden');
+        document.getElementById('admin-only-settings-column').classList.add('hidden');
+      }
     }
 
     function populateBranchSelectors() {
-      if (!state.currentUser) return;
-      const admin = isAdminUser();
       const selectors = document.querySelectorAll('.branch-selector');
-
+      const admin = isAdminUser();
       selectors.forEach(sel => {
         sel.innerHTML = '';
         if (admin) {
           const optAll = document.createElement('option');
           optAll.value = 'ALL';
-          optAll.textContent = 'Gabungan Semua Cabang';
+          optAll.textContent = 'Semua Cabang (Gabungan)';
           sel.appendChild(optAll);
-
-          state.branches.forEach(b => {
-            const opt = document.createElement('option');
-            opt.value = b;
-            opt.textContent = b;
-            sel.appendChild(opt);
-          });
-          sel.value = state.selectedBranch;
-          sel.disabled = false;
-        } else {
-          const opt = document.createElement('option');
-          opt.value = state.currentUser.branch;
-          opt.textContent = state.currentUser.branch;
-          sel.appendChild(opt);
-          sel.value = state.currentUser.branch;
-          sel.disabled = true;
         }
-
-        sel.onchange = (e) => {
-          state.selectedBranch = e.target.value;
-          selectors.forEach(s => s.value = state.selectedBranch);
-          document.getElementById('mobile-header-branch').textContent =
-            state.selectedBranch === 'ALL' ? 'Gabungan Semua Cabang' : state.selectedBranch;
-          refreshAllViews();
-        };
+        state.branches.forEach(b => {
+          if (admin || b.name === state.currentUser.branch) {
+            const opt = document.createElement('option');
+            opt.value = b.name;
+            opt.textContent = b.name;
+            sel.appendChild(opt);
+          }
+        });
+        sel.value = state.selectedBranch;
+        sel.disabled = !admin;
       });
-
-      document.getElementById('mobile-header-branch').textContent =
-        state.selectedBranch === 'ALL' ? 'Gabungan Semua Cabang' : state.selectedBranch;
+      updateHeaderBranchLabel();
     }
 
-    // Logout Confirmation Dialog
+    function updateHeaderBranchLabel() {
+      const label = state.selectedBranch === 'ALL' ? 'Semua Cabang (Admin)' : state.selectedBranch;
+      document.getElementById('mobile-header-branch').textContent = label;
+    }
+
+    document.querySelectorAll('.branch-selector').forEach(sel => {
+      sel.addEventListener('change', function () {
+        state.selectedBranch = this.value;
+        document.querySelectorAll('.branch-selector').forEach(s => s.value = state.selectedBranch);
+        updateHeaderBranchLabel();
+        refreshAllViews();
+      });
+    });
+
+    function navigateTo(page) {
+      if (page === 'reports' && !isAdminUser()) {
+        showToast('Modul Laporan hanya dapat diakses oleh Admin', 'error');
+        return;
+      }
+      state.activePage = page;
+      document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById('page-' + page).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.dataset.page === page) {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-left bg-brand-600 text-white shadow-md shadow-brand-600/20';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+        }
+      });
+
+      closeMobileSidebar();
+      refreshAllViews();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+    });
+
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      sidebar.classList.remove('-translate-x-full');
+      backdrop.classList.remove('hidden');
+    });
+    function closeMobileSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+    }
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+    backdrop.addEventListener('click', closeMobileSidebar);
+
     document.getElementById('logout-btn').addEventListener('click', () => {
       showConfirmDialog({
         title: 'Konfirmasi Logout',
@@ -1778,178 +1823,102 @@
         onConfirm: () => {
           state.currentUser = null;
           state.cart = [];
-          document.getElementById('app-shell').classList.add('hidden');
-          document.getElementById('login-screen').classList.remove('hidden');
           document.getElementById('login-username').value = '';
           document.getElementById('login-password').value = '';
-          showToast('Anda telah keluar dari sistem.', 'info');
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('login-screen').classList.remove('hidden');
+          showToast('Anda telah berhasil logout.', 'info');
         }
       });
     });
-
-    // ==================== NAVIGATION & MOBILE DRAWER ====================
-    const sidebar = document.getElementById('sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-
-    function toggleMobileSidebar(open) {
-      if (open) {
-        sidebar.classList.remove('-translate-x-full');
-        backdrop.classList.remove('hidden');
-      } else {
-        sidebar.classList.add('-translate-x-full');
-        backdrop.classList.add('hidden');
-      }
-    }
-
-    document.getElementById('mobile-menu-btn').onclick = () => toggleMobileSidebar(true);
-    document.getElementById('close-sidebar-btn').onclick = () => toggleMobileSidebar(false);
-    backdrop.onclick = () => toggleMobileSidebar(false);
-
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const page = btn.getAttribute('data-page');
-        navigateTo(page);
-        toggleMobileSidebar(false);
-      });
-    });
-
-    function navigateTo(page) {
-      if (page === 'reports' && !isAdminUser()) {
-        showToast('Modul Laporan hanya dapat diakses oleh Admin.', 'error');
-        return;
-      }
-      state.activePage = page;
-
-      document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
-      document.getElementById('page-' + page).classList.remove('hidden');
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        if (btn.getAttribute('data-page') === page) {
-          btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition text-left bg-brand-600 text-white shadow-md shadow-brand-600/20';
-        } else {
-          btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100 hover:text-slate-900';
-        }
-      });
-
-      refreshAllViews();
-    }
-
-    function refreshAllViews() {
-      renderPOSCategories();
-      renderPOSMenus();
-      renderCart();
-      renderHistoryTable();
-      renderManageMenusTable();
-      renderSavedExpenses();
-      renderOnlineSalesTable();
-      if (isAdminUser()) {
-        renderFinancialReport();
-      }
-      renderSettingsView();
-      renderCashLedgerTable();
-      updatePrinterStatusUI();
-      lucide.createIcons();
-    }
 
     // ==================== MODULE 1: KASIR (POS) ====================
-    function getVisibleCategoriesForBranch(branch) {
-      return [...state.categories]
-        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-        .filter(c => branch === 'ALL' || c.branch === 'ALL' || c.branch === branch);
+    function getVisibleCategoriesForBranch(branchName) {
+      return state.categories
+        .filter(c => branchName === 'ALL' || c.branch === 'ALL' || c.branch === branchName)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+    }
+
+    function getVisibleMenusForBranch(branchName) {
+      return state.menus
+        .filter(m => branchName === 'ALL' || m.branch === 'ALL' || m.branch === branchName)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
     }
 
     function renderPOSCategories() {
       const container = document.getElementById('pos-category-pills');
       const visibleCats = getVisibleCategoriesForBranch(state.selectedBranch);
-      // Deduplicate names if needed
-      const uniqueNames = ['Semua', ...new Set(visibleCats.map(c => c.name))];
+      const uniqueNames = [...new Set(visibleCats.map(c => c.name))];
+      const allCats = ['ALL', ...uniqueNames];
 
-      container.innerHTML = uniqueNames.map(name => {
-        const active = state.posCategory === name;
+      container.innerHTML = allCats.map(cat => {
+        const active = state.posCategory === cat;
+        const label = cat === 'ALL' ? 'Semua Menu' : cat;
         return `
-          <button type="button" onclick="selectPOSCategory('${name.replace(/'/g, "\\'")}')"
+          <button type="button" onclick="selectPOSCategory('${cat}')"
             class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition shrink-0 ${
               active
-                ? 'bg-brand-600 text-white shadow-sm'
-                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                ? 'bg-brand-600 text-white shadow-sm shadow-brand-600/25'
+                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
             }">
-            ${name}
+            ${label}
           </button>
         `;
       }).join('');
     }
 
-    function selectPOSCategory(catName) {
-      state.posCategory = catName;
+    function selectPOSCategory(cat) {
+      state.posCategory = cat;
       renderPOSCategories();
-      renderPOSMenus();
+      renderPOSMenuGrid();
     }
 
-    document.getElementById('pos-search-input').addEventListener('input', (e) => {
-      state.posSearch = e.target.value.toLowerCase();
-      document.getElementById('pos-clear-search').classList.toggle('hidden', !state.posSearch);
-      renderPOSMenus();
-    });
-
-    document.getElementById('pos-clear-search').addEventListener('click', () => {
-      state.posSearch = '';
-      document.getElementById('pos-search-input').value = '';
-      document.getElementById('pos-clear-search').classList.add('hidden');
-      renderPOSMenus();
-    });
-
-    function renderPOSMenus() {
+    function renderPOSMenuGrid() {
       const grid = document.getElementById('pos-menu-grid');
-      const branch = state.selectedBranch;
-      const activeBranchForPrice = getActiveBranchKey();
+      const search = state.posSearch.toLowerCase();
+      const visibleMenus = getVisibleMenusForBranch(state.selectedBranch);
 
-      const filtered = [...state.menus]
-        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-        .filter(m => {
-          const matchBranch = branch === 'ALL' || m.branch === 'ALL' || m.branch === branch;
-          const matchCat = state.posCategory === 'Semua' || m.category === state.posCategory;
-          const matchSearch = !state.posSearch || m.name.toLowerCase().includes(state.posSearch);
-          return matchBranch && matchCat && matchSearch;
-        });
+      const filtered = visibleMenus.filter(m => {
+        const matchCat = state.posCategory === 'ALL' || m.category === state.posCategory;
+        const matchSearch = !search || m.name.toLowerCase().includes(search) || m.category.toLowerCase().includes(search);
+        return matchCat && matchSearch;
+      });
 
       if (filtered.length === 0) {
         grid.innerHTML = `
           <div class="col-span-full py-12 text-center text-slate-400">
-            <i data-lucide="search-x" class="w-12 h-12 mx-auto mb-2 opacity-50"></i>
-            <p class="font-semibold text-sm">Menu tidak ditemukan</p>
+            <p class="font-bold text-base">Menu tidak ditemukan</p>
+            <p class="text-xs mt-1">Coba kata kunci lain atau pilih kategori "Semua Menu"</p>
           </div>
         `;
-        lucide.createIcons();
         return;
       }
 
-      // Menu Card: Photo Left, Menu Name Top-Right, Price below Menu Name, '+' indicator button Bottom-Right
       grid.innerHTML = filtered.map(m => {
-        const effectivePrice = getMenuEffectivePrice(m, activeBranchForPrice);
-        const inCartItem = state.cart.find(c => c.id === m.id);
-        const qtySelected = inCartItem ? inCartItem.qty : 0;
+        const unitPrice = getMenuPriceForBranch(m, state.selectedBranch);
+        const inCartQty = state.cart
+          .filter(c => c.menuId === m.id)
+          .reduce((sum, c) => sum + c.qty, 0);
 
         return `
           <div onclick="addToCart('${m.id}')"
-            class="cursor-pointer group bg-white hover:bg-brand-50/40 active:scale-[0.98] border ${qtySelected > 0 ? 'border-brand-500 ring-2 ring-brand-500/20 bg-brand-50/20' : 'border-slate-200 hover:border-brand-400'} rounded-2xl p-2.5 flex items-center gap-3 text-left transition shadow-2xs relative">
+            class="group bg-white rounded-2xl border ${inCartQty > 0 ? 'border-brand-500 ring-2 ring-brand-500/15' : 'border-slate-200/90'} hover:border-brand-500 hover:shadow-md p-2.5 flex items-stretch gap-3 cursor-pointer transition active:scale-[0.98]">
             <img src="${m.image || FALLBACK_IMG}" onerror="this.src='${FALLBACK_IMG}'" alt="${m.name}"
-              class="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-100" />
-            <div class="flex-1 min-w-0 flex flex-col justify-between h-16 sm:h-[74px] py-0.5">
-              <div class="font-bold text-slate-900 text-xs sm:text-sm leading-snug line-clamp-2 group-hover:text-brand-700 pr-1">
-                ${m.name}
+              class="w-20 h-20 rounded-xl object-cover bg-slate-100 shrink-0" />
+            <div class="min-w-0 flex-1 flex flex-col justify-between">
+              <div>
+                <h4 class="font-bold text-sm text-slate-900 leading-snug line-clamp-2 group-hover:text-brand-600 transition">
+                  ${m.name}
+                </h4>
               </div>
-              <div class="flex items-center justify-between gap-1 mt-auto">
-                <span class="font-extrabold text-brand-600 text-xs sm:text-sm">
-                  ${formatRupiah(effectivePrice)}
-                </span>
+              <div class="flex items-end justify-between gap-2 mt-1.5">
+                <p class="text-brand-600 font-extrabold text-sm">
+                  ${formatRupiah(unitPrice)}
+                </p>
                 <button type="button" onclick="event.stopPropagation(); addToCart('${m.id}')"
-                  class="h-7 px-2.5 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1 transition shadow-2xs ${
-                    qtySelected > 0
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-brand-600 group-hover:bg-brand-700 text-white'
-                  }">
-                  <span>+</span>
-                  ${qtySelected > 0 ? `<span class="text-[11px] font-extrabold">(${qtySelected})</span>` : ''}
+                  class="relative w-8 h-8 rounded-xl ${inCartQty > 0 ? 'bg-brand-600 text-white shadow-sm' : 'bg-brand-50 text-brand-700 group-hover:bg-brand-600 group-hover:text-white'} font-extrabold text-base flex items-center justify-center transition shrink-0">
+                  +
+                  ${inCartQty > 0 ? `<span class="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow">${inCartQty}</span>` : ''}
                 </button>
               </div>
             </div>
@@ -1958,12 +1927,24 @@
       }).join('');
     }
 
-    // Order Type Toggle
+    document.getElementById('pos-search-input').addEventListener('input', function () {
+      state.posSearch = this.value;
+      document.getElementById('pos-clear-search').classList.toggle('hidden', !this.value);
+      renderPOSMenuGrid();
+    });
+
+    document.getElementById('pos-clear-search').addEventListener('click', function () {
+      state.posSearch = '';
+      document.getElementById('pos-search-input').value = '';
+      this.classList.add('hidden');
+      renderPOSMenuGrid();
+    });
+
     document.querySelectorAll('.order-type-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.orderType = btn.getAttribute('data-ordertype');
+      btn.addEventListener('click', function () {
+        state.orderType = this.dataset.ordertype;
         document.querySelectorAll('.order-type-btn').forEach(b => {
-          if (b.getAttribute('data-ordertype') === state.orderType) {
+          if (b.dataset.ordertype === state.orderType) {
             b.className = 'order-type-btn py-2.5 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2 bg-brand-600 text-white shadow-xs';
           } else {
             b.className = 'order-type-btn py-2.5 rounded-lg text-sm font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
@@ -1975,173 +1956,167 @@
     function addToCart(menuId) {
       const menu = state.menus.find(m => m.id === menuId);
       if (!menu) return;
-      const effectivePrice = getMenuEffectivePrice(menu, getActiveBranchKey());
+      const price = getMenuPriceForBranch(menu, state.selectedBranch);
 
-      const existing = state.cart.find(item => item.id === menuId);
+      const existing = state.cart.find(item => item.menuId === menuId && !item.note);
       if (existing) {
         existing.qty += 1;
-        existing.price = effectivePrice;
+        existing.price = price;
       } else {
         state.cart.push({
-          id: menu.id,
+          cartId: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          menuId: menu.id,
           name: menu.name,
-          price: effectivePrice,
+          price: price,
           qty: 1,
           note: ''
         });
       }
-      renderCart();
-      renderPOSMenus();
+      renderPOSMenuGrid();
+      renderPOSCart();
     }
 
-    function updateCartQty(index, delta) {
-      state.cart[index].qty += delta;
-      if (state.cart[index].qty <= 0) {
-        state.cart.splice(index, 1);
+    function updateCartQty(cartId, delta) {
+      const idx = state.cart.findIndex(i => i.cartId === cartId);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) {
+        state.cart.splice(idx, 1);
       }
-      renderCart();
-      renderPOSMenus();
+      renderPOSMenuGrid();
+      renderPOSCart();
     }
 
-    function updateCartNote(index, val) {
-      state.cart[index].note = val;
+    function updateCartNote(cartId, val) {
+      const item = state.cart.find(i => i.cartId === cartId);
+      if (item) item.note = val;
     }
 
     document.getElementById('pos-clear-cart').addEventListener('click', () => {
+      if (state.cart.length === 0) return;
       state.cart = [];
       state.discountValue = 0;
       document.getElementById('pos-discount-value').value = 0;
-      renderCart();
-      renderPOSMenus();
+      renderPOSMenuGrid();
+      renderPOSCart();
     });
 
-    document.getElementById('pos-discount-type').addEventListener('change', (e) => {
-      state.discountType = e.target.value;
-      calculateCartTotals();
+    document.getElementById('pos-discount-type').addEventListener('change', function () {
+      state.discountType = this.value;
+      renderPOSCart();
     });
 
-    document.getElementById('pos-discount-value').addEventListener('input', (e) => {
-      state.discountValue = Math.max(0, Number(e.target.value) || 0);
-      calculateCartTotals();
+    document.getElementById('pos-discount-value').addEventListener('input', function () {
+      state.discountValue = Math.max(0, Number(this.value) || 0);
+      renderPOSCart();
     });
 
     function calculateCartTotals() {
-      const cfg = getBranchConfig(getActiveBranchKey());
+      const cfg = getBranchConfig(state.selectedBranch);
       const subtotal = state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-      
-      // PB1 Tax (Per Branch)
-      const taxRate = cfg.taxEnabled ? Number(cfg.taxPercent || 0) : 0;
-      const taxAmount = Math.round(subtotal * (taxRate / 100));
+      const taxRate = cfg.taxEnabled ? (Number(cfg.taxPercent) || 0) : 0;
+      const serviceRate = cfg.serviceEnabled ? (Number(cfg.servicePercent) || 0) : 0;
 
-      // Service Charge (Per Branch)
-      const serviceRate = cfg.serviceEnabled ? Number(cfg.servicePercent || 0) : 0;
+      const taxAmount = Math.round(subtotal * (taxRate / 100));
       const serviceAmount = Math.round(subtotal * (serviceRate / 100));
 
-      // Discount
       let discountAmount = 0;
       if (state.discountType === 'percent') {
-        discountAmount = Math.round(subtotal * (Math.min(100, state.discountValue) / 100));
+        const pct = Math.min(100, state.discountValue);
+        discountAmount = Math.round(subtotal * (pct / 100));
       } else {
         discountAmount = Math.min(subtotal, state.discountValue);
       }
 
       const grandTotal = Math.max(0, subtotal + taxAmount + serviceAmount - discountAmount);
-
-      document.getElementById('pos-subtotal').textContent = formatRupiah(subtotal);
-      document.getElementById('pos-tax-label').textContent = `Pajak Restoran (PB1 ${taxRate}%)`;
-      document.getElementById('pos-tax-amount').textContent = formatRupiah(taxAmount);
-
-      const serviceRow = document.getElementById('pos-service-row');
-      if (cfg.serviceEnabled && serviceRate > 0) {
-        serviceRow.classList.remove('hidden');
-        document.getElementById('pos-service-label').textContent = `Service Charge (${serviceRate}%)`;
-        document.getElementById('pos-service-amount').textContent = formatRupiah(serviceAmount);
-      } else {
-        serviceRow.classList.add('hidden');
-      }
-
-      document.getElementById('pos-discount-display').textContent = '- ' + formatRupiah(discountAmount);
-      document.getElementById('pos-grand-total').textContent = formatRupiah(grandTotal);
-
-      const checkoutBtn = document.getElementById('pos-checkout-btn');
-      checkoutBtn.disabled = state.cart.length === 0;
-
-      return { subtotal, taxAmount, serviceAmount, discountAmount, grandTotal };
+      return { subtotal, taxRate, taxAmount, serviceRate, serviceAmount, discountAmount, grandTotal };
     }
 
-    function renderCart() {
+    function renderPOSCart() {
       const container = document.getElementById('pos-cart-items');
+      const checkoutBtn = document.getElementById('pos-checkout-btn');
+
       if (state.cart.length === 0) {
         container.innerHTML = `
-          <div class="h-full flex flex-col items-center justify-center text-slate-400 py-10">
-            <i data-lucide="shopping-basket" class="w-12 h-12 mb-2 opacity-40"></i>
-            <p class="text-sm font-semibold">Keranjang masih kosong</p>
-            <p class="text-xs">Sentuh menu di sebelah kiri untuk memesan</p>
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-10">
+            <i data-lucide="shopping-basket" class="w-12 h-12 mb-2 text-slate-300"></i>
+            <p class="font-bold text-sm">Keranjang masih kosong</p>
+            <p class="text-xs mt-0.5">Ketuk menu di sebelah kiri untuk menambahkan pesanan</p>
           </div>
         `;
-        calculateCartTotals();
-        lucide.createIcons();
-        return;
+        checkoutBtn.disabled = true;
+      } else {
+        checkoutBtn.disabled = false;
+        container.innerHTML = state.cart.map(item => `
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h5 class="font-bold text-sm text-slate-900 leading-tight">${item.name}</h5>
+                <p class="text-xs font-semibold text-brand-600 mt-0.5">${formatRupiah(item.price)} x ${item.qty}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="updateCartQty('${item.cartId}', -1)"
+                  class="w-8 h-8 rounded-xl bg-white border border-slate-300 hover:bg-red-50 hover:text-red-600 font-extrabold text-base flex items-center justify-center transition">
+                  -
+                </button>
+                <span class="w-7 text-center font-extrabold text-sm text-slate-900">${item.qty}</span>
+                <button type="button" onclick="updateCartQty('${item.cartId}', 1)"
+                  class="w-8 h-8 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-base flex items-center justify-center transition">
+                  +
+                </button>
+              </div>
+            </div>
+            <input type="text" value="${item.note || ''}" oninput="updateCartNote('${item.cartId}', this.value)"
+              placeholder="Catatan khusus (misal: tidak pedas, kuah pisah)..."
+              class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-brand-500" />
+          </div>
+        `).join('');
       }
 
-      container.innerHTML = state.cart.map((item, idx) => `
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="font-bold text-sm text-slate-900 leading-snug">${item.name}</div>
-              <div class="text-xs font-bold text-brand-600">${formatRupiah(item.price)} x ${item.qty} = ${formatRupiah(item.price * item.qty)}</div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="updateCartQty(${idx}, -1)"
-                class="w-9 h-9 rounded-xl bg-white border border-slate-300 hover:bg-red-50 hover:text-red-600 font-extrabold text-base flex items-center justify-center active:scale-95">
-                -
-              </button>
-              <span class="w-7 text-center font-extrabold text-sm">${item.qty}</span>
-              <button type="button" onclick="updateCartQty(${idx}, 1)"
-                class="w-9 h-9 rounded-xl bg-brand-600 text-white hover:bg-brand-700 font-extrabold text-base flex items-center justify-center active:scale-95">
-                +
-              </button>
-            </div>
-          </div>
-          <input type="text" value="${item.note || ''}" oninput="updateCartNote(${idx}, this.value)"
-            placeholder="Catatan item (misal: tidak pedas, pisah kuah)..."
-            class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-brand-500" />
-        </div>
-      `).join('');
+      const totals = calculateCartTotals();
+      document.getElementById('pos-subtotal').textContent = formatRupiah(totals.subtotal);
+      document.getElementById('pos-tax-label').textContent = `Pajak Restoran (PB1 ${totals.taxRate}%)`;
+      document.getElementById('pos-tax-amount').textContent = formatRupiah(totals.taxAmount);
 
-      calculateCartTotals();
+      const srvRow = document.getElementById('pos-service-row');
+      if (totals.serviceRate > 0) {
+        srvRow.classList.remove('hidden');
+        document.getElementById('pos-service-label').textContent = `Service Charge (${totals.serviceRate}%)`;
+        document.getElementById('pos-service-amount').textContent = formatRupiah(totals.serviceAmount);
+      } else {
+        srvRow.classList.add('hidden');
+      }
+
+      document.getElementById('pos-discount-display').textContent = '- ' + formatRupiah(totals.discountAmount);
+      document.getElementById('pos-grand-total').textContent = formatRupiah(totals.grandTotal);
       lucide.createIcons();
     }
 
-    // Open Checkout Modal
+    // ==================== CHECKOUT & PAYMENT FLOW ====================
     document.getElementById('pos-checkout-btn').addEventListener('click', () => {
       if (state.cart.length === 0) return;
       const totals = calculateCartTotals();
       document.getElementById('modal-checkout-total').textContent = formatRupiah(totals.grandTotal);
       document.getElementById('checkout-cash-input').value = totals.grandTotal;
+      selectPaymentMethod('Tunai');
       updateCheckoutChange();
       openModal('checkout-modal');
     });
 
-    // Payment Method Selection
-    document.querySelectorAll('.pay-method-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.selectedPayMethod = btn.getAttribute('data-paymethod');
-        document.querySelectorAll('.pay-method-btn').forEach(b => {
-          if (b.getAttribute('data-paymethod') === state.selectedPayMethod) {
-            b.className = 'pay-method-btn p-3.5 rounded-xl border-2 border-brand-600 bg-brand-50 text-brand-700 font-bold text-xs sm:text-sm flex flex-col items-center gap-1.5';
-          } else {
-            b.className = 'pay-method-btn p-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm flex flex-col items-center gap-1.5';
-          }
-        });
-
-        const cashSec = document.getElementById('checkout-cash-section');
-        if (state.selectedPayMethod === 'Tunai') {
-          cashSec.classList.remove('hidden');
+    function selectPaymentMethod(method) {
+      state.paymentMethod = method;
+      document.querySelectorAll('.pay-method-btn').forEach(btn => {
+        if (btn.dataset.paymethod === method) {
+          btn.className = 'pay-method-btn p-3.5 rounded-xl border-2 border-brand-600 bg-brand-50 text-brand-700 font-bold text-xs sm:text-sm flex flex-col items-center gap-1.5';
         } else {
-          cashSec.classList.add('hidden');
+          btn.className = 'pay-method-btn p-3.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-bold text-xs sm:text-sm flex flex-col items-center gap-1.5';
         }
       });
+      document.getElementById('checkout-cash-section').classList.toggle('hidden', method !== 'Tunai');
+    }
+
+    document.querySelectorAll('.pay-method-btn').forEach(btn => {
+      btn.addEventListener('click', () => selectPaymentMethod(btn.dataset.paymethod));
     });
 
     function setQuickCash(val) {
@@ -2155,110 +2130,115 @@
 
     function updateCheckoutChange() {
       const totals = calculateCartTotals();
-      const received = Number(document.getElementById('checkout-cash-input').value) || 0;
-      const change = Math.max(0, received - totals.grandTotal);
-      document.getElementById('checkout-change-display').textContent = formatRupiah(change);
+      const cash = Number(document.getElementById('checkout-cash-input').value) || 0;
+      const change = cash - totals.grandTotal;
+      const display = document.getElementById('checkout-change-display');
+      if (change < 0) {
+        display.textContent = 'Kurang ' + formatRupiah(Math.abs(change));
+        display.className = 'text-xl font-extrabold text-red-600';
+      } else {
+        display.textContent = formatRupiah(change);
+        display.className = 'text-xl font-extrabold text-emerald-600';
+      }
     }
 
-    // Confirm Payment Trigger (With Confirmation Dialog)
     document.getElementById('confirm-payment-trigger-btn').addEventListener('click', () => {
       const totals = calculateCartTotals();
-      const received = Number(document.getElementById('checkout-cash-input').value) || 0;
+      const cashReceived = state.paymentMethod === 'Tunai'
+        ? (Number(document.getElementById('checkout-cash-input').value) || 0)
+        : totals.grandTotal;
 
-      if (state.selectedPayMethod === 'Tunai' && received < totals.grandTotal) {
+      if (state.paymentMethod === 'Tunai' && cashReceived < totals.grandTotal) {
         showToast('Nominal uang tunai kurang dari Total Akhir!', 'error');
         return;
       }
 
       showConfirmDialog({
         title: 'Konfirmasi Pembayaran',
-        message: `Selesaikan transaksi sebesar ${formatRupiah(totals.grandTotal)} menggunakan metode ${state.selectedPayMethod}?`,
+        message: `Proses transaksi senilai ${formatRupiah(totals.grandTotal)} menggunakan metode ${state.paymentMethod}?`,
         confirmText: 'Ya, Selesaikan & Cetak',
         isDanger: false,
-        onConfirm: () => finalizeTransaction(totals, received)
+        onConfirm: () => finalizeTransaction(totals, cashReceived)
       });
     });
 
     async function finalizeTransaction(totals, cashReceived) {
-      const today = getTodayStr();
-      const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const activeBranch = getActiveBranchKey();
-      const invoiceNo = 'INV-' + today.replace(/-/g, '') + '-' + String(state.transactions.length + 1).padStart(3, '0');
-      const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+      const now = new Date();
+      const dateStr = getTodayStr();
+      const timeStr = now.toTimeString().split(' ')[0];
+      const seq = String(state.transactions.length + 1).padStart(3, '0');
+      const branchName = getActiveBranchForWrite();
 
-      const newTx = {
-        invoice: invoiceNo,
-        timestamp: today + ' ' + nowTime,
-        dateStr: today,
-        branch: activeBranch,
+      const tx = {
+        invoice: `INV-${dateStr.replace(/-/g, '')}-${seq}`,
+        timestamp: `${dateStr} ${timeStr}`,
+        dateStr: dateStr,
+        branch: branchName,
         orderType: state.orderType,
-        items: JSON.parse(JSON.stringify(state.cart)),
-        totalQty,
+        items: state.cart.map(c => ({ ...c })),
+        totalQty: state.cart.reduce((s, i) => s + i.qty, 0),
         subtotal: totals.subtotal,
         taxAmount: totals.taxAmount,
         serviceAmount: totals.serviceAmount,
         discountAmount: totals.discountAmount,
         grandTotal: totals.grandTotal,
-        paymentMethod: state.selectedPayMethod,
-        cashReceived: state.selectedPayMethod === 'Tunai' ? cashReceived : totals.grandTotal,
-        changeAmount: state.selectedPayMethod === 'Tunai' ? Math.max(0, cashReceived - totals.grandTotal) : 0,
+        paymentMethod: state.paymentMethod,
+        cashReceived: cashReceived,
+        changeAmount: Math.max(0, cashReceived - totals.grandTotal),
         status: 'Selesai'
       };
 
-      state.transactions.unshift(newTx);
-      await postToGoogleSheets('ADD_TRANSACTION', newTx);
+      state.transactions.unshift(tx);
+      closeModal('checkout-modal');
 
-      // Reset Cart
       state.cart = [];
       state.discountValue = 0;
       document.getElementById('pos-discount-value').value = 0;
-      closeModal('checkout-modal');
-      renderCart();
-      renderPOSMenus();
+      renderPOSMenuGrid();
+      renderPOSCart();
 
-      showToast(`Transaksi ${invoiceNo} berhasil disimpan!`, 'success');
+      showToast(`Transaksi ${tx.invoice} berhasil disimpan!`, 'success');
 
-      // Auto-print receipt ONLY IF thermal printer is connected for active branch
-      const cfg = getBranchConfig(activeBranch);
-      const isPrinterReady = state.printerHardware.connected || Boolean(cfg.wifiIp);
-      if (isPrinterReady) {
-        await printThermalReceipt(newTx);
+      if (isThermalPrinterConnected()) {
+        await printThermalReceipt(tx);
       }
+
+      postToGoogleSheets('ADD_TRANSACTION', tx);
+      refreshAllViews();
     }
 
-    // ==================== THERMAL PRINTER (USB, BLUETOOTH, WIFI PER CABANG) ====================
+    // ==================== THERMAL PRINTER (USB, BLUETOOTH, WIFI) ====================
+    function isThermalPrinterConnected() {
+      const cfg = getBranchConfig(state.selectedBranch);
+      return Boolean(state.printer.usbDevice || state.printer.btCharacteristic || cfg.wifiIp);
+    }
+
     function updatePrinterStatusUI() {
-      const sideStatus = document.getElementById('sidebar-printer-status');
-      const mobBadge = document.getElementById('mobile-printer-badge');
-      const cfg = getBranchConfig(getActiveBranchKey());
-
+      const cfg = getBranchConfig(state.selectedBranch);
       let label = 'Tidak Tersambung';
-      let isConnected = false;
-
-      if (state.printerHardware.connected) {
-        label = `${state.printerHardware.type} (${state.printerHardware.deviceName})`;
-        isConnected = true;
+      if (state.printer.usbDevice) {
+        label = 'USB: ' + state.printer.name;
+      } else if (state.printer.btCharacteristic) {
+        label = 'BT: ' + state.printer.name;
       } else if (cfg.wifiIp) {
-        label = `WIFI (${cfg.wifiIp})`;
-        isConnected = true;
+        label = 'WiFi: ' + cfg.wifiIp;
       }
 
-      if (isConnected) {
-        sideStatus.textContent = label;
-        sideStatus.className = 'font-bold text-emerald-600 truncate max-w-[140px]';
-        mobBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700';
-        mobBadge.innerHTML = `<i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Aktif</span>`;
+      document.getElementById('sidebar-printer-status').textContent = label;
+      const badge = document.getElementById('mobile-printer-badge');
+      if (label !== 'Tidak Tersambung') {
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+        badge.innerHTML = `<i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Ready</span>`;
       } else {
-        sideStatus.textContent = 'Tidak Tersambung';
-        sideStatus.className = 'font-bold text-slate-700 truncate max-w-[140px]';
-        mobBadge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
-        mobBadge.innerHTML = `<i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Offline</span>`;
+        badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+        badge.innerHTML = `<i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Offline</span>`;
       }
+      lucide.createIcons();
     }
 
     async function connectUSBPrinter() {
       if (!navigator.usb) {
-        showToast('Browser ini tidak mendukung WebUSB. Gunakan Chrome di Desktop/Android.', 'warning');
+        showToast('Browser ini tidak mendukung WebUSB. Gunakan Chrome/Edge Desktop atau Android.', 'error');
         return;
       }
       try {
@@ -2266,15 +2246,11 @@
         await device.open();
         if (device.configuration === null) await device.selectConfiguration(1);
         await device.claimInterface(0);
-
-        state.printerHardware.connected = true;
-        state.printerHardware.type = 'USB';
-        state.printerHardware.deviceName = device.productName || 'USB Thermal';
-        state.printerHardware.usbDevice = device;
-
-        document.getElementById('usb-status-text').textContent = 'Terhubung: ' + state.printerHardware.deviceName;
+        state.printer.type = 'usb';
+        state.printer.name = device.productName || 'USB Thermal Printer';
+        state.printer.usbDevice = device;
+        document.getElementById('usb-status-text').textContent = 'Terhubung: ' + state.printer.name;
         updatePrinterStatusUI();
-        lucide.createIcons();
         showToast('Printer USB berhasil terhubung!', 'success');
       } catch (err) {
         showToast('Koneksi USB dibatalkan atau gagal.', 'warning');
@@ -2283,7 +2259,7 @@
 
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) {
-        showToast('Browser tidak mendukung Web Bluetooth. Pastikan HTTPS aktif.', 'warning');
+        showToast('Browser tidak mendukung Web Bluetooth.', 'error');
         return;
       }
       try {
@@ -2293,114 +2269,145 @@
         });
         const server = await device.gatt.connect();
         const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
-        const characteristic = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
-
-        state.printerHardware.connected = true;
-        state.printerHardware.type = 'BLUETOOTH';
-        state.printerHardware.deviceName = device.name || 'BT Thermal';
-        state.printerHardware.btCharacteristic = characteristic;
-
-        document.getElementById('bt-status-text').textContent = 'Terhubung: ' + state.printerHardware.deviceName;
+        const char = await service.getCharacteristic('00002af1-0000-1000-8000-00805f9b34fb');
+        state.printer.type = 'bluetooth';
+        state.printer.name = device.name || 'BT Printer';
+        state.printer.btCharacteristic = char;
+        document.getElementById('bt-status-text').textContent = 'Terhubung: ' + state.printer.name;
         updatePrinterStatusUI();
-        lucide.createIcons();
-        showToast('Printer Bluetooth berhasil terhubung!', 'success');
+        showToast('Printer Bluetooth terhubung!', 'success');
       } catch (err) {
-        showToast('Koneksi Bluetooth dibatalkan atau gagal.', 'warning');
+        showToast('Koneksi Bluetooth gagal atau dibatalkan.', 'warning');
       }
     }
 
-    async function connectWifiPrinter() {
-      const targetBranch = getActiveBranchKey();
+    function connectWifiPrinter() {
       const ip = document.getElementById('wifi-printer-ip').value.trim();
+      if (!ip) {
+        showToast('Masukkan alamat IP Printer WiFi terlebih dahulu', 'error');
+        return;
+      }
+      const targetBranch = getActiveBranchForWrite();
       const cfg = getBranchConfig(targetBranch);
       cfg.wifiIp = ip;
-
-      await postToGoogleSheets('SAVE_SETTINGS', { branchSettings: state.branchSettings });
-      document.getElementById('wifi-status-text').textContent = ip ? `Tersimpan (${targetBranch}): ${ip}` : 'Belum dikonfigurasi';
+      state.printer.type = 'wifi';
+      state.printer.name = ip;
+      document.getElementById('wifi-status-text').textContent = 'Terhubung ke IP: ' + ip;
       updatePrinterStatusUI();
-      lucide.createIcons();
-      showToast(ip ? `Printer WiFi cabang ${targetBranch} disimpan!` : 'IP WiFi dihapus.', 'success');
+      saveLocalState();
+      postToGoogleSheets('SAVE_BRANCH_SETTINGS', { branchSettings: state.branchSettings });
+      showToast(`Printer WiFi (${ip}) disimpan untuk ${targetBranch}!`, 'success');
     }
 
-    async function disconnectAllPrinters() {
-      const targetBranch = getActiveBranchKey();
+    function disconnectAllPrinters() {
+      const targetBranch = getActiveBranchForWrite();
       const cfg = getBranchConfig(targetBranch);
       cfg.wifiIp = '';
-      state.printerHardware = { connected: false, type: null, deviceName: '', usbDevice: null, btCharacteristic: null };
+      state.printer = { type: null, name: 'Tidak Tersambung', usbDevice: null, btCharacteristic: null };
       document.getElementById('usb-status-text').textContent = 'Belum terhubung';
       document.getElementById('bt-status-text').textContent = 'Belum terhubung';
-      document.getElementById('wifi-printer-ip').value = '';
       document.getElementById('wifi-status-text').textContent = 'Belum dikonfigurasi';
-      await postToGoogleSheets('SAVE_SETTINGS', { branchSettings: state.branchSettings });
+      document.getElementById('wifi-printer-ip').value = '';
       updatePrinterStatusUI();
-      lucide.createIcons();
-      showToast('Koneksi printer diputus.', 'info');
+      saveLocalState();
+      showToast('Koneksi printer diputuskan.', 'info');
     }
 
     function buildEscPosText(tx) {
       const cfg = getBranchConfig(tx.branch);
-      const line = cfg.paperSize === '80mm' ? '------------------------------------------' : '--------------------------------';
-      let txt = `\n${cfg.restaurantName.toUpperCase()}\n`;
-      txt += `${tx.branch}\n`;
-      txt += `${cfg.address}\nTelp: ${cfg.phone}\n`;
-      txt += `${line}\n`;
-      txt += `No   : ${tx.invoice}\n`;
-      txt += `Waktu: ${tx.timestamp}\n`;
-      txt += `Tipe : ${tx.orderType}\n`;
-      txt += `${line}\n`;
+      const width = cfg.paperSize === '80mm' ? 42 : 32;
+      const line = '-'.repeat(width);
+      const center = (str) => {
+        const pad = Math.max(0, Math.floor((width - str.length) / 2));
+        return ' '.repeat(pad) + str;
+      };
+      const row = (left, right) => {
+        const space = Math.max(1, width - left.length - right.length);
+        return left + ' '.repeat(space) + right;
+      };
+
+      let out = '\n';
+      out += center(cfg.restoName) + '\n';
+      out += center(tx.branch) + '\n';
+      out += center(cfg.restoAddress) + '\n';
+      out += center('Telp: ' + cfg.restoPhone) + '\n';
+      out += line + '\n';
+      out += `No   : ${tx.invoice}\n`;
+      out += `Waktu: ${tx.timestamp}\n`;
+      out += `Tipe : ${tx.orderType}\n`;
+      out += line + '\n';
+
       tx.items.forEach(item => {
-        txt += `${item.name}\n`;
-        txt += `  ${item.qty} x ${item.price.toLocaleString('id-ID')} = ${(item.qty * item.price).toLocaleString('id-ID')}\n`;
-        if (item.note) txt += `  *Catatan: ${item.note}\n`;
+        out += `${item.name}\n`;
+        out += row(`  ${item.qty} x ${item.price.toLocaleString('id-ID')}`, (item.qty * item.price).toLocaleString('id-ID')) + '\n';
+        if (item.note) out += `  *Catatan: ${item.note}\n`;
       });
-      txt += `${line}\n`;
-      txt += `Subtotal : Rp ${tx.subtotal.toLocaleString('id-ID')}\n`;
-      if (tx.taxAmount > 0) txt += `PB1 Tax  : Rp ${tx.taxAmount.toLocaleString('id-ID')}\n`;
-      if (tx.serviceAmount > 0) txt += `Service  : Rp ${tx.serviceAmount.toLocaleString('id-ID')}\n`;
-      if (tx.discountAmount > 0) txt += `Diskon   : -Rp ${tx.discountAmount.toLocaleString('id-ID')}\n`;
-      txt += `TOTAL    : Rp ${tx.grandTotal.toLocaleString('id-ID')}\n`;
-      txt += `Bayar (${tx.paymentMethod}): Rp ${(tx.cashReceived || tx.grandTotal).toLocaleString('id-ID')}\n`;
-      if (tx.paymentMethod === 'Tunai') {
-        txt += `Kembali  : Rp ${(tx.changeAmount || 0).toLocaleString('id-ID')}\n`;
-      }
-      txt += `${line}\n`;
-      txt += `${cfg.footerMessage}\n\n\n\n`;
-      return txt;
+
+      out += line + '\n';
+      out += row('Subtotal', tx.subtotal.toLocaleString('id-ID')) + '\n';
+      if (tx.taxAmount > 0) out += row('Pajak PB1', tx.taxAmount.toLocaleString('id-ID')) + '\n';
+      if (tx.serviceAmount > 0) out += row('Service Charge', tx.serviceAmount.toLocaleString('id-ID')) + '\n';
+      if (tx.discountAmount > 0) out += row('Diskon', '-' + tx.discountAmount.toLocaleString('id-ID')) + '\n';
+      out += row('TOTAL AKHIR', 'Rp ' + tx.grandTotal.toLocaleString('id-ID')) + '\n';
+      out += row(`Bayar (${tx.paymentMethod})`, tx.cashReceived.toLocaleString('id-ID')) + '\n';
+      out += row('Kembali', tx.changeAmount.toLocaleString('id-ID')) + '\n';
+      out += line + '\n';
+      cfg.restoFooter.split('\n').forEach(l => { out += center(l) + '\n'; });
+      out += '\n\n\n';
+      return out;
     }
 
-    async function printThermalReceipt(tx) {
+    async function printThermalReceipt(tx, forceBrowserPrint = false) {
       const receiptText = buildEscPosText(tx);
       const encoder = new TextEncoder();
-      const data = encoder.encode(receiptText);
+      const escPosBytes = new Uint8Array([0x1B, 0x40, ...encoder.encode(receiptText), 0x1D, 0x56, 0x41, 0x10]);
+      const cfg = getBranchConfig(tx.branch);
 
       try {
-        if (state.printerHardware.type === 'USB' && state.printerHardware.usbDevice) {
-          await state.printerHardware.usbDevice.transferOut(1, data);
-          showToast('Struk dikirim ke USB Thermal Printer.', 'success');
-        } else if (state.printerHardware.type === 'BLUETOOTH' && state.printerHardware.btCharacteristic) {
-          const chunkSize = 100;
-          for (let i = 0; i < data.length; i += chunkSize) {
-            await state.printerHardware.btCharacteristic.writeValue(data.slice(i, i + chunkSize));
-          }
-          showToast('Struk dikirim ke Bluetooth Printer.', 'success');
-        } else {
-          const printDiv = document.getElementById('thermal-print-area');
-          printDiv.innerHTML = `<pre style="white-space: pre-wrap; font-family: monospace;">${receiptText}</pre>`;
-          window.print();
+        if (state.printer.usbDevice) {
+          await state.printer.usbDevice.transferOut(1, escPosBytes);
+          showToast('Struk dicetak via USB Thermal Printer', 'success');
+          return;
         }
-      } catch (err) {
-        showToast('Gagal mengirim data ke printer: ' + err.message, 'error');
+        if (state.printer.btCharacteristic) {
+          const chunkSize = 100;
+          for (let i = 0; i < escPosBytes.length; i += chunkSize) {
+            await state.printer.btCharacteristic.writeValue(escPosBytes.slice(i, i + chunkSize));
+          }
+          showToast('Struk dicetak via Bluetooth Printer', 'success');
+          return;
+        }
+        if (cfg.wifiIp) {
+          fetch(`http://${cfg.wifiIp}`, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: receiptText
+          }).catch(() => {});
+          showToast(`Perintah cetak dikirim ke Printer WiFi (${cfg.wifiIp})`, 'success');
+          return;
+        }
+      } catch (e) {
+        console.warn('Direct hardware print fallback:', e);
+      }
+
+      if (forceBrowserPrint) {
+        const area = document.getElementById('thermal-print-area');
+        area.style.maxWidth = cfg.paperSize === '80mm' ? '80mm' : '58mm';
+        area.innerHTML = `<pre style="white-space: pre-wrap; margin: 0;">${receiptText}</pre>`;
+        area.classList.remove('hidden');
+        window.print();
+        area.classList.add('hidden');
       }
     }
 
     function testPrintReceipt() {
-      const activeBranch = getActiveBranchKey();
-      const sampleTx = state.transactions.find(t => t.branch === activeBranch) || {
+      const branchName = getActiveBranchForWrite();
+      const dummyTx = {
         invoice: 'TEST-PRINT-001',
-        timestamp: getTodayStr() + ' 12:00',
-        branch: activeBranch,
+        timestamp: getTodayStr() + ' 12:00:00',
+        branch: branchName,
         orderType: 'Dine-in',
-        items: [{ name: 'Bakmi Alfa Spesial Komplit', qty: 1, price: 35000, note: 'Tes Printer' }],
+        items: [{ name: 'Bakmi Alfa Spesial Komplit', qty: 1, price: 35000, note: 'Tes Cetak' }],
         subtotal: 35000,
         taxAmount: 0,
         serviceAmount: 0,
@@ -2410,43 +2417,43 @@
         cashReceived: 50000,
         changeAmount: 15000
       };
-      printThermalReceipt(sampleTx);
+      printThermalReceipt(dummyTx, true);
     }
 
     // ==================== MODULE 2: RIWAYAT TRANSAKSI ====================
     document.getElementById('hist-date-start').value = getTodayStr();
     document.getElementById('hist-date-end').value = getTodayStr();
-
     ['hist-date-start', 'hist-date-end', 'hist-payment-filter', 'hist-invoice-search'].forEach(id => {
-      document.getElementById(id).addEventListener('input', renderHistoryTable);
+      document.getElementById(id).addEventListener('input', renderTransactionHistory);
     });
 
-    function renderHistoryTable() {
-      const branch = state.selectedBranch;
+    function renderTransactionHistory() {
       const start = document.getElementById('hist-date-start').value;
       const end = document.getElementById('hist-date-end').value;
       const payFilter = document.getElementById('hist-payment-filter').value;
       const invSearch = document.getElementById('hist-invoice-search').value.trim().toLowerCase();
+      const branch = state.selectedBranch;
 
-      const filtered = state.transactions.filter(tx => {
-        const matchBranch = branch === 'ALL' || tx.branch === branch;
-        const matchDate = (!start || tx.dateStr >= start) && (!end || tx.dateStr <= end);
-        const matchPay = payFilter === 'ALL' || tx.paymentMethod === payFilter;
-        const matchInv = !invSearch || tx.invoice.toLowerCase().includes(invSearch);
+      const filtered = state.transactions.filter(t => {
+        const txDate = normalizeDateStr(t.dateStr);
+        const matchBranch = branch === 'ALL' || t.branch === branch;
+        const matchDate = (!start || txDate >= start) && (!end || txDate <= end);
+        const matchPay = payFilter === 'ALL' || t.paymentMethod === payFilter;
+        const matchInv = !invSearch || t.invoice.toLowerCase().includes(invSearch);
         return matchBranch && matchDate && matchPay && matchInv;
       });
 
-      const validTxs = filtered.filter(t => t.status === 'Selesai');
-      const totalRev = validTxs.reduce((s, t) => s + Number(t.grandTotal), 0);
-      const txCount = validTxs.length;
-      const avgTx = txCount > 0 ? totalRev / txCount : 0;
-      const totalItems = validTxs.reduce((s, t) => s + Number(t.totalQty), 0);
-      const avgPerItem = totalItems > 0 ? totalRev / totalItems : 0;
+      const validTx = filtered.filter(t => t.status === 'Selesai');
+      const totalRev = validTx.reduce((s, t) => s + Number(t.grandTotal), 0);
+      const txCount = validTx.length;
+      const avgTx = txCount > 0 ? Math.round(totalRev / txCount) : 0;
+      const totalItems = validTx.reduce((s, t) => s + Number(t.totalQty), 0);
+      const avgPerItem = totalItems > 0 ? Math.round(totalRev / totalItems) : 0;
 
       document.getElementById('hist-kpi-revenue').textContent = formatRupiah(totalRev);
       document.getElementById('hist-kpi-count').textContent = txCount;
       document.getElementById('hist-kpi-avg-tx').textContent = formatRupiah(avgTx);
-      document.getElementById('hist-kpi-items').textContent = totalItems + ' Porsi';
+      document.getElementById('hist-kpi-items').textContent = `${totalItems} Porsi`;
       document.getElementById('hist-kpi-avg-item').textContent = formatRupiah(avgPerItem);
 
       const tbody = document.getElementById('history-table-body');
@@ -2455,79 +2462,75 @@
         return;
       }
 
-      tbody.innerHTML = filtered.map(tx => {
-        const isDone = tx.status === 'Selesai';
-        return `
-          <tr onclick="openTransactionDetail('${tx.invoice}')" class="hover:bg-brand-50/50 cursor-pointer transition">
-            <td class="p-4 font-bold text-brand-600">${tx.invoice}</td>
-            <td class="p-4 text-slate-600 text-xs font-medium">${tx.timestamp}</td>
-            <td class="p-4 font-semibold text-slate-800 text-xs">${tx.branch}</td>
-            <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">${tx.orderType}</span></td>
-            <td class="p-4 text-center font-bold">${tx.totalQty}</td>
-            <td class="p-4 text-right font-extrabold text-slate-900">${formatRupiah(tx.grandTotal)}</td>
-            <td class="p-4 font-semibold text-slate-700 text-xs">${tx.paymentMethod}</td>
-            <td class="p-4 text-center">
-              <span class="px-3 py-1 rounded-full text-xs font-bold ${isDone ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
-                ${tx.status}
-              </span>
-            </td>
-          </tr>
-        `;
-      }).join('');
+      tbody.innerHTML = filtered.map(t => `
+        <tr onclick="openTransactionDetail('${t.invoice}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+          <td class="p-4 font-bold text-brand-600">${t.invoice}</td>
+          <td class="p-4 text-slate-600 text-xs font-medium">${t.timestamp}</td>
+          <td class="p-4 font-semibold text-slate-700 text-xs">${t.branch}</td>
+          <td class="p-4"><span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700">${t.orderType}</span></td>
+          <td class="p-4 text-center font-bold">${t.totalQty}</td>
+          <td class="p-4 text-right font-extrabold text-slate-900">${formatRupiah(t.grandTotal)}</td>
+          <td class="p-4 text-xs font-bold text-slate-600">${t.paymentMethod}</td>
+          <td class="p-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${t.status === 'Selesai' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+              ${t.status}
+            </span>
+          </td>
+        </tr>
+      `).join('');
     }
 
     function openTransactionDetail(invoice) {
       const tx = state.transactions.find(t => t.invoice === invoice);
       if (!tx) return;
 
-      const admin = isAdminUser();
       const content = document.getElementById('tx-detail-content');
-
       content.innerHTML = `
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
           <div class="flex justify-between"><span class="text-slate-500">No. Invoice:</span><span class="font-bold text-slate-900">${tx.invoice}</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Cabang:</span><span class="font-bold text-slate-900">${tx.branch}</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Waktu:</span><span class="font-semibold">${tx.timestamp}</span></div>
-          <div class="flex justify-between"><span class="text-slate-500">Jenis Pesanan:</span><span class="font-bold">${tx.orderType}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Jenis / Metode:</span><span class="font-bold">${tx.orderType} • ${tx.paymentMethod}</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Status:</span><span class="font-bold ${tx.status === 'Selesai' ? 'text-emerald-600' : 'text-red-600'}">${tx.status}</span></div>
         </div>
-        <div class="divide-y divide-slate-100 border-t border-b border-slate-100 py-2">
+        <div class="divide-y divide-slate-100 border border-slate-200 rounded-2xl px-3.5">
           ${tx.items.map(i => `
-            <div class="py-2 flex justify-between items-start">
+            <div class="py-2.5 flex justify-between items-start gap-2">
               <div>
                 <div class="font-bold text-slate-800">${i.name}</div>
-                <div class="text-xs text-slate-500">${i.qty} x ${formatRupiah(i.price)} ${i.note ? `• <span class="italic text-brand-600">${i.note}</span>` : ''}</div>
+                <div class="text-xs text-slate-500">${i.qty} x ${formatRupiah(i.price)} ${i.note ? `• <i>"${i.note}"</i>` : ''}</div>
               </div>
               <div class="font-bold text-slate-900">${formatRupiah(i.qty * i.price)}</div>
             </div>
           `).join('')}
         </div>
-        <div class="space-y-1 text-xs">
-          <div class="flex justify-between"><span>Subtotal</span><span class="font-bold">${formatRupiah(tx.subtotal)}</span></div>
-          <div class="flex justify-between"><span>Pajak (PB1)</span><span class="font-bold">${formatRupiah(tx.taxAmount)}</span></div>
+        <div class="space-y-1 text-xs pt-1">
+          <div class="flex justify-between text-slate-600"><span>Subtotal</span><span class="font-bold">${formatRupiah(tx.subtotal)}</span></div>
+          <div class="flex justify-between text-slate-600"><span>Pajak PB1</span><span class="font-bold">${formatRupiah(tx.taxAmount)}</span></div>
           <div class="flex justify-between text-emerald-600"><span>Diskon</span><span class="font-bold">- ${formatRupiah(tx.discountAmount)}</span></div>
-          <div class="flex justify-between text-base font-extrabold text-brand-600 pt-1"><span>Total Bayar (${tx.paymentMethod})</span><span>${formatRupiah(tx.grandTotal)}</span></div>
+          <div class="flex justify-between text-base font-extrabold text-brand-600 pt-1.5 border-t border-slate-200">
+            <span>Total Akhir</span><span>${formatRupiah(tx.grandTotal)}</span>
+          </div>
         </div>
       `;
 
-      document.getElementById('tx-reprint-btn').onclick = () => printThermalReceipt(tx);
+      document.getElementById('tx-reprint-btn').onclick = () => printThermalReceipt(tx, true);
 
       const voidBtn = document.getElementById('tx-void-btn');
-      if (admin && tx.status === 'Selesai') {
+      if (isAdminUser() && tx.status === 'Selesai') {
         voidBtn.classList.remove('hidden');
         voidBtn.onclick = () => {
-          closeModal('tx-detail-modal');
           showConfirmDialog({
             title: 'Batalkan / Refund Transaksi?',
-            message: `Transaksi ${tx.invoice} (${formatRupiah(tx.grandTotal)}) akan ditandai Dibatalkan dan tidak dihitung dalam pendapatan.`,
-            confirmText: 'Ya, Batalkan',
+            message: `Transaksi ${tx.invoice} senilai ${formatRupiah(tx.grandTotal)} akan dibatalkan.`,
+            confirmText: 'Ya, Batalkan Transaksi',
             isDanger: true,
-            onConfirm: async () => {
+            onConfirm: () => {
               tx.status = 'Dibatalkan';
-              await postToGoogleSheets('VOID_TRANSACTION', { invoice: tx.invoice });
-              renderHistoryTable();
-              renderCashLedgerTable();
-              showToast(`Transaksi ${tx.invoice} telah dibatalkan.`, 'warning');
+              closeModal('tx-detail-modal');
+              postToGoogleSheets('VOID_TRANSACTION', { invoice: tx.invoice });
+              refreshAllViews();
+              showToast(`Transaksi ${tx.invoice} berhasil dibatalkan.`, 'warning');
             }
           });
         };
@@ -2538,84 +2541,81 @@
       openModal('tx-detail-modal');
     }
 
-    // ==================== MODULE 3: MANAJEMEN MENU ====================
-    document.getElementById('menu-category-filter').addEventListener('change', renderManageMenusTable);
+    // ==================== MODULE 3: MANAJEMEN MENU & KATEGORI ====================
+    document.getElementById('menu-category-filter').addEventListener('change', renderManageMenuTable);
 
-    function canModifyMenuOrCategory(itemBranch) {
+    function canCurrentUserModifyItem(itemBranch) {
       if (isAdminUser()) return true;
-      // Branch user can only add/edit/delete items belonging specifically to their own branch
       return itemBranch === state.currentUser.branch;
     }
 
-    function renderManageMenusTable() {
-      const branch = state.selectedBranch;
-      const activeBranchForPrice = getActiveBranchKey();
-      const catFilterEl = document.getElementById('menu-category-filter');
-      const currentCatVal = catFilterEl.value;
+    function populateMenuCategoryDropdowns() {
+      const visibleCats = getVisibleCategoriesForBranch(state.selectedBranch);
+      const uniqueNames = [...new Set(visibleCats.map(c => c.name))];
 
-      // Populate category dropdown filter
-      const visibleCats = getVisibleCategoriesForBranch(branch);
-      const uniqueCatNames = [...new Set(visibleCats.map(c => c.name))];
-      catFilterEl.innerHTML = `<option value="ALL">Semua Kategori</option>` +
-        uniqueCatNames.map(c => `<option value="${c}">${c}</option>`).join('');
-      if (uniqueCatNames.includes(currentCatVal) || currentCatVal === 'ALL') {
-        catFilterEl.value = currentCatVal;
-      }
+      const filterSel = document.getElementById('menu-category-filter');
+      const currentVal = filterSel.value || 'ALL';
+      filterSel.innerHTML = `<option value="ALL">Semua Kategori</option>` +
+        uniqueNames.map(n => `<option value="${n}">${n}</option>`).join('');
+      filterSel.value = uniqueNames.includes(currentVal) ? currentVal : 'ALL';
 
-      const selectedCatFilter = catFilterEl.value;
+      const formSel = document.getElementById('menu-form-category');
+      formSel.innerHTML = uniqueNames.map(n => `<option value="${n}">${n}</option>`).join('');
+    }
+
+    function renderManageMenuTable() {
+      populateMenuCategoryDropdowns();
       const tbody = document.getElementById('manage-menu-tbody');
+      const catFilter = document.getElementById('menu-category-filter').value;
+      const branch = state.selectedBranch;
 
-      const sortedMenus = [...state.menus]
-        .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-        .filter(m => {
-          const matchBranch = branch === 'ALL' || m.branch === 'ALL' || m.branch === branch;
-          const matchCat = selectedCatFilter === 'ALL' || m.category === selectedCatFilter;
-          return matchBranch && matchCat;
-        });
+      const sorted = getVisibleMenusForBranch(branch).filter(m =>
+        catFilter === 'ALL' || m.category === catFilter
+      );
 
-      tbody.innerHTML = sortedMenus.map(m => {
-        const displayPrice = getMenuEffectivePrice(m, activeBranchForPrice);
-        const hasCustomBranchPrice = branch !== 'ALL' && m.branchPrices && m.branchPrices[branch] !== undefined;
-        const canDelete = canModifyMenuOrCategory(m.branch);
-        // Branch user can edit price for their branch even on global 'ALL' menu, or full edit if branch-owned
-        const canEdit = isAdminUser() || m.branch === state.currentUser.branch || m.branch === 'ALL';
+      tbody.innerHTML = sorted.map((m, idx) => {
+        const displayPrice = getMenuPriceForBranch(m, branch);
+        const canEdit = isAdminUser() || m.branch === state.currentUser.branch || (m.branch === 'ALL' && branch !== 'ALL');
+        const canDelete = canCurrentUserModifyItem(m.branch);
 
         return `
           <tr class="hover:bg-slate-50">
-            <td class="p-4 text-center">
+            <td class="p-3.5 text-center">
               <div class="inline-flex items-center gap-1">
-                <button onclick="moveMenuOrder('${m.id}', -1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700" title="Naikkan">
-                  <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                <button onclick="moveMenuOrder('${m.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30">
+                  <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
                 </button>
-                <button onclick="moveMenuOrder('${m.id}', 1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700" title="Turunkan">
-                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                <button onclick="moveMenuOrder('${m.id}', 1)" ${idx === sorted.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30">
+                  <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </td>
-            <td class="p-4">
+            <td class="p-3.5">
               <div class="flex items-center gap-3">
-                <img src="${m.image || FALLBACK_IMG}" onerror="this.src='${FALLBACK_IMG}'" class="w-12 h-12 rounded-xl object-cover bg-slate-100" />
-                <div>
-                  <div class="font-bold text-slate-900">${m.name}</div>
-                  ${hasCustomBranchPrice ? `<span class="text-[11px] font-semibold text-brand-600">Harga khusus ${branch}</span>` : ''}
-                </div>
+                <img src="${m.image || FALLBACK_IMG}" onerror="this.src='${FALLBACK_IMG}'" class="w-12 h-12 rounded-xl object-cover bg-slate-100 shrink-0" />
+                <span class="font-bold text-slate-900">${m.name}</span>
               </div>
             </td>
-            <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 font-bold text-xs">${m.category}</span></td>
-            <td class="p-4 text-xs font-semibold text-slate-600">${m.branch === 'ALL' ? 'Semua Cabang (Pusat)' : m.branch}</td>
-            <td class="p-4 text-right font-extrabold text-slate-900">${formatRupiah(displayPrice)}</td>
-            <td class="p-4 text-center">
+            <td class="p-3.5"><span class="px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 font-bold text-xs">${m.category}</span></td>
+            <td class="p-3.5 text-xs font-semibold text-slate-600">
+              ${m.branch === 'ALL' ? 'Semua Cabang' : m.branch}
+            </td>
+            <td class="p-3.5 text-right font-extrabold text-slate-900">
+              ${formatRupiah(displayPrice)}
+              ${branch !== 'ALL' && m.branchPrices?.[branch] !== undefined ? '<span class="block text-[10px] text-brand-600 font-semibold">Harga Khusus Cabang</span>' : ''}
+            </td>
+            <td class="p-3.5 text-center">
               <div class="inline-flex items-center gap-1.5">
                 ${canEdit ? `
-                  <button onclick="openMenuModal('${m.id}')" class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700" title="Edit Menu / Harga Cabang">
+                  <button onclick="openMenuModal('${m.id}')" class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-xs" title="Edit Menu / Harga Cabang">
                     <i data-lucide="edit-3" class="w-4 h-4"></i>
                   </button>
                 ` : ''}
                 ${canDelete ? `
-                  <button onclick="deleteMenuItem('${m.id}')" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600" title="Hapus Menu">
+                  <button onclick="deleteMenu('${m.id}')" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs" title="Hapus Menu">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                   </button>
-                ` : ''}
+                ` : `<span class="text-[11px] text-slate-400 italic">Menu Pusat</span>`}
               </div>
             </td>
           </tr>
@@ -2624,159 +2624,153 @@
       lucide.createIcons();
     }
 
-    function moveMenuOrder(id, direction) {
-      state.menus.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-      const idx = state.menus.findIndex(m => m.id === id);
-      const targetIdx = idx + direction;
-      if (targetIdx < 0 || targetIdx >= state.menus.length) return;
+    function moveMenuOrder(menuId, dir) {
+      const sorted = [...state.menus].sort((a, b) => a.sortOrder - b.sortOrder);
+      const idx = sorted.findIndex(m => m.id === menuId);
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= sorted.length) return;
 
-      const temp = state.menus[idx];
-      state.menus[idx] = state.menus[targetIdx];
-      state.menus[targetIdx] = temp;
+      const temp = sorted[idx].sortOrder;
+      sorted[idx].sortOrder = sorted[targetIdx].sortOrder;
+      sorted[targetIdx].sortOrder = temp;
 
-      state.menus.forEach((m, i) => m.sortOrder = i + 1);
-      postToGoogleSheets('SYNC_MENUS', { menus: state.menus });
-      renderManageMenusTable();
-      renderPOSMenus();
+      state.menus = sorted;
+      renderManageMenuTable();
+      renderPOSMenuGrid();
+      postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
     }
 
     function openMenuModal(menuId = null) {
-      const admin = isAdminUser();
-      const activeBranch = getActiveBranchKey();
-      const catSel = document.getElementById('menu-form-category');
-      const visibleCats = getVisibleCategoriesForBranch(state.selectedBranch);
-      const uniqueCatNames = [...new Set(visibleCats.map(c => c.name))];
-      catSel.innerHTML = uniqueCatNames.map(c => `<option value="${c}">${c}</option>`).join('');
+      populateMenuCategoryDropdowns();
+      const form = document.getElementById('menu-crud-form');
+      form.reset();
+      document.getElementById('menu-form-id').value = '';
 
       const branchSel = document.getElementById('menu-form-branch');
       branchSel.innerHTML = '';
-      if (admin) {
-        branchSel.innerHTML = `<option value="ALL">Semua Cabang</option>` +
-          state.branches.map(b => `<option value="${b}">${b}</option>`).join('');
+      if (isAdminUser()) {
+        branchSel.innerHTML += `<option value="ALL">Semua Cabang (Menu Pusat)</option>`;
+        state.branches.forEach(b => {
+          branchSel.innerHTML += `<option value="${b.name}">${b.name}</option>`;
+        });
+        branchSel.value = state.selectedBranch;
         branchSel.disabled = false;
       } else {
         branchSel.innerHTML = `<option value="${state.currentUser.branch}">${state.currentUser.branch}</option>`;
+        branchSel.value = state.currentUser.branch;
         branchSel.disabled = true;
       }
 
       if (menuId) {
         const m = state.menus.find(x => x.id === menuId);
-        document.getElementById('menu-modal-title').textContent = 'Edit Menu';
-        document.getElementById('menu-form-id').value = m.id;
-        document.getElementById('menu-form-name').value = m.name;
-        document.getElementById('menu-form-category').value = m.category;
-        if (admin) branchSel.value = m.branch;
+        if (m) {
+          document.getElementById('menu-modal-title').textContent = 'Edit Menu & Harga';
+          document.getElementById('menu-form-id').value = m.id;
+          document.getElementById('menu-form-name').value = m.name;
+          document.getElementById('menu-form-category').value = m.category;
+          document.getElementById('menu-form-image').value = m.image || '';
 
-        const targetPriceBranch = state.selectedBranch !== 'ALL' ? state.selectedBranch : null;
-        if (targetPriceBranch) {
-          document.getElementById('menu-form-price-label').textContent = `Harga Jual di ${targetPriceBranch} (Rp)`;
-          document.getElementById('menu-form-price').value = getMenuEffectivePrice(m, targetPriceBranch);
-        } else {
-          document.getElementById('menu-form-price-label').textContent = 'Harga Jual Dasar Semua Cabang (Rp)';
-          document.getElementById('menu-form-price').value = m.price;
+          const activeBranch = state.selectedBranch;
+          if (activeBranch !== 'ALL') {
+            document.getElementById('menu-form-price-label').textContent = `Harga Jual di ${activeBranch} (Rp)`;
+            document.getElementById('menu-form-price').value = getMenuPriceForBranch(m, activeBranch);
+          } else {
+            document.getElementById('menu-form-price-label').textContent = 'Harga Jual Dasar Semua Cabang (Rp)';
+            document.getElementById('menu-form-price').value = m.price;
+          }
+
+          if (isAdminUser()) {
+            branchSel.value = m.branch || 'ALL';
+          }
         }
-        document.getElementById('menu-form-image').value = m.image || '';
-
-        // If branch user is editing a global ('ALL') menu, lock name/category and allow branch price override
-        const isGlobalMenuForBranchUser = !admin && m.branch === 'ALL';
-        document.getElementById('menu-form-name').disabled = isGlobalMenuForBranchUser;
-        document.getElementById('menu-form-category').disabled = isGlobalMenuForBranchUser;
       } else {
         document.getElementById('menu-modal-title').textContent = 'Tambah Menu Baru';
-        document.getElementById('menu-crud-form').reset();
-        document.getElementById('menu-form-id').value = '';
-        document.getElementById('menu-form-name').disabled = false;
-        document.getElementById('menu-form-category').disabled = false;
-        if (admin) {
-          branchSel.value = state.selectedBranch;
-        }
-        document.getElementById('menu-form-price-label').textContent = 'Harga Jual (Rp)';
+        document.getElementById('menu-form-price-label').textContent = state.selectedBranch !== 'ALL'
+          ? `Harga Jual di ${state.selectedBranch} (Rp)`
+          : 'Harga Jual Dasar (Rp)';
       }
       openModal('menu-form-modal');
     }
 
-    document.getElementById('menu-form-file').addEventListener('change', (e) => {
+    document.getElementById('menu-form-file').addEventListener('change', function (e) {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = ev => {
         document.getElementById('menu-form-image').value = ev.target.result;
       };
       reader.readAsDataURL(file);
     });
 
-    document.getElementById('menu-crud-form').addEventListener('submit', async (e) => {
+    document.getElementById('menu-crud-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      const admin = isAdminUser();
       const id = document.getElementById('menu-form-id').value;
-      const enteredPrice = Number(document.getElementById('menu-form-price').value);
-      const selectedScopeBranch = admin ? document.getElementById('menu-form-branch').value : state.currentUser.branch;
+      const name = document.getElementById('menu-form-name').value.trim();
+      const category = document.getElementById('menu-form-category').value;
+      const price = Number(document.getElementById('menu-form-price').value) || 0;
+      const image = document.getElementById('menu-form-image').value.trim() || FALLBACK_IMG;
+      const targetScopeBranch = isAdminUser() ? document.getElementById('menu-form-branch').value : state.currentUser.branch;
 
       if (id) {
-        const idx = state.menus.findIndex(m => m.id === id);
-        if (idx > -1) {
-          const existing = state.menus[idx];
-          if (!existing.branchPrices) existing.branchPrices = {};
-
-          // If editing while a specific branch is selected, save branch-specific price
-          if (state.selectedBranch !== 'ALL') {
-            existing.branchPrices[state.selectedBranch] = enteredPrice;
-            if (existing.branch === state.selectedBranch) {
-              existing.price = enteredPrice;
-            }
-          } else {
-            existing.price = enteredPrice;
+        const m = state.menus.find(x => x.id === id);
+        if (m) {
+          m.name = name;
+          m.category = category;
+          m.image = image;
+          if (isAdminUser()) {
+            m.branch = targetScopeBranch;
           }
-
-          if (admin || existing.branch === state.currentUser.branch) {
-            existing.name = document.getElementById('menu-form-name').value.trim();
-            existing.category = document.getElementById('menu-form-category').value;
-            if (admin) existing.branch = selectedScopeBranch;
-            existing.image = document.getElementById('menu-form-image').value.trim() || FALLBACK_IMG;
+          if (state.selectedBranch !== 'ALL') {
+            if (!m.branchPrices) m.branchPrices = {};
+            m.branchPrices[state.selectedBranch] = price;
+            if (m.branch === state.selectedBranch) m.price = price;
+          } else {
+            m.price = price;
           }
         }
-        showToast('Menu & harga cabang berhasil diperbarui!', 'success');
+        showToast('Menu & harga berhasil diperbarui!', 'success');
       } else {
-        const payload = {
+        const maxOrder = state.menus.reduce((max, m) => Math.max(max, m.sortOrder), 0);
+        state.menus.push({
           id: 'm-' + Date.now(),
-          name: document.getElementById('menu-form-name').value.trim(),
-          category: document.getElementById('menu-form-category').value,
-          branch: selectedScopeBranch,
-          price: enteredPrice,
-          branchPrices: {},
-          image: document.getElementById('menu-form-image').value.trim() || FALLBACK_IMG,
-          sortOrder: state.menus.length + 1
-        };
-        state.menus.push(payload);
+          branch: targetScopeBranch,
+          name,
+          category,
+          price,
+          branchPrices: targetScopeBranch !== 'ALL' ? { [targetScopeBranch]: price } : {},
+          image,
+          sortOrder: maxOrder + 1
+        });
         showToast('Menu baru berhasil ditambahkan!', 'success');
       }
 
-      await postToGoogleSheets('SYNC_MENUS', { menus: state.menus });
       closeModal('menu-form-modal');
-      refreshAllViews();
+      renderManageMenuTable();
+      renderPOSMenuGrid();
+      postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
     });
 
-    function deleteMenuItem(id) {
-      const m = state.menus.find(x => x.id === id);
-      if (!m || !canModifyMenuOrCategory(m.branch)) {
-        showToast('Anda hanya dapat menghapus menu milik cabang Anda.', 'error');
+    function deleteMenu(menuId) {
+      const m = state.menus.find(x => x.id === menuId);
+      if (!m || !canCurrentUserModifyItem(m.branch)) {
+        showToast('Anda hanya dapat menghapus menu milik cabang Anda sendiri.', 'error');
         return;
       }
       showConfirmDialog({
         title: 'Hapus Menu?',
-        message: 'Menu ini akan dihapus dari daftar kasir.',
+        message: 'Menu yang dihapus akan hilang dari daftar kasir.',
         confirmText: 'Ya, Hapus',
         isDanger: true,
-        onConfirm: async () => {
-          state.menus = state.menus.filter(x => x.id !== id);
-          await postToGoogleSheets('SYNC_MENUS', { menus: state.menus });
-          refreshAllViews();
+        onConfirm: () => {
+          state.menus = state.menus.filter(x => x.id !== menuId);
+          renderManageMenuTable();
+          renderPOSMenuGrid();
+          postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
           showToast('Menu berhasil dihapus.', 'info');
         }
       });
     }
 
-    // Category Management (Branch-scoped for branch users, global/branch for admin)
     function openCategoryModal() {
       const targetBranch = isAdminUser() ? state.selectedBranch : state.currentUser.branch;
       document.getElementById('category-modal-branch-info').textContent =
@@ -2789,23 +2783,23 @@
       const list = document.getElementById('category-manage-list');
       const visibleCats = getVisibleCategoriesForBranch(state.selectedBranch);
 
-      list.innerHTML = visibleCats.map((c, idx) => {
-        const canDel = canModifyMenuOrCategory(c.branch);
+      list.innerHTML = visibleCats.map((cat, idx) => {
+        const canDelete = canCurrentUserModifyItem(cat.branch);
         return `
           <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
             <div>
-              <span class="font-bold text-sm text-slate-800">${idx + 1}. ${c.name}</span>
-              <span class="block text-[10px] text-slate-400">${c.branch === 'ALL' ? 'Kategori Pusat' : c.branch}</span>
+              <span class="font-bold text-sm text-slate-800">${cat.name}</span>
+              <span class="block text-[10px] text-slate-400">${cat.branch === 'ALL' ? 'Semua Cabang' : cat.branch}</span>
             </div>
-            <div class="flex items-center gap-1">
-              <button onclick="moveCategoryOrder('${c.id}', -1)" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="moveCategory('${cat.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-30">
                 <i data-lucide="chevron-up" class="w-4 h-4"></i>
               </button>
-              <button onclick="moveCategoryOrder('${c.id}', 1)" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100">
+              <button type="button" onclick="moveCategory('${cat.id}', 1)" ${idx === visibleCats.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-white border border-slate-200 disabled:opacity-30">
                 <i data-lucide="chevron-down" class="w-4 h-4"></i>
               </button>
-              ${canDel ? `
-                <button onclick="deleteCategoryItem('${c.id}')" class="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 ml-1">
+              ${canDelete ? `
+                <button type="button" onclick="deleteCategory('${cat.id}')" class="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               ` : ''}
@@ -2816,82 +2810,102 @@
       lucide.createIcons();
     }
 
-    async function addCategoryItem() {
+    function addCategoryItem() {
       const input = document.getElementById('new-category-input');
-      const name = input.value.trim();
-      if (!name) return;
+      const val = input.value.trim();
+      if (!val) return;
       const targetBranch = isAdminUser() ? state.selectedBranch : state.currentUser.branch;
 
+      const exists = state.categories.some(c =>
+        c.name.toLowerCase() === val.toLowerCase() && (c.branch === 'ALL' || c.branch === targetBranch)
+      );
+      if (exists) {
+        showToast('Kategori sudah ada!', 'warning');
+        return;
+      }
+
+      const maxOrder = state.categories.reduce((max, c) => Math.max(max, c.sortOrder), 0);
       state.categories.push({
         id: 'cat-' + Date.now(),
         branch: targetBranch,
-        name,
-        sortOrder: state.categories.length + 1
+        name: val,
+        sortOrder: maxOrder + 1
       });
       input.value = '';
-      await postToGoogleSheets('SYNC_CATEGORIES', { categories: state.categories });
       renderCategoryManageList();
-      refreshAllViews();
-      showToast('Kategori ditambahkan.', 'success');
+      renderManageMenuTable();
+      renderPOSCategories();
+      postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
+      showToast('Kategori baru ditambahkan.', 'success');
     }
 
-    async function moveCategoryOrder(catId, dir) {
-      state.categories.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-      const idx = state.categories.findIndex(c => c.id === catId);
+    function moveCategory(catId, dir) {
+      const visible = getVisibleCategoriesForBranch(state.selectedBranch);
+      const idx = visible.findIndex(c => c.id === catId);
       const target = idx + dir;
-      if (target < 0 || target >= state.categories.length) return;
-      const tmp = state.categories[idx];
-      state.categories[idx] = state.categories[target];
-      state.categories[target] = tmp;
-      state.categories.forEach((c, i) => c.sortOrder = i + 1);
-      await postToGoogleSheets('SYNC_CATEGORIES', { categories: state.categories });
+      if (target < 0 || target >= visible.length) return;
+
+      const temp = visible[idx].sortOrder;
+      visible[idx].sortOrder = visible[target].sortOrder;
+      visible[target].sortOrder = temp;
+
       renderCategoryManageList();
-      refreshAllViews();
+      renderPOSCategories();
+      postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
     }
 
-    async function deleteCategoryItem(id) {
-      const cat = state.categories.find(c => c.id === id);
-      if (!cat || !canModifyMenuOrCategory(cat.branch)) {
-        showToast('Anda hanya dapat menghapus kategori milik cabang Anda.', 'error');
+    function deleteCategory(catId) {
+      const cat = state.categories.find(c => c.id === catId);
+      if (!cat || !canCurrentUserModifyItem(cat.branch)) {
+        showToast('Anda hanya dapat menghapus kategori milik cabang Anda sendiri.', 'error');
         return;
       }
-      state.categories = state.categories.filter(c => c.id !== id);
-      await postToGoogleSheets('SYNC_CATEGORIES', { categories: state.categories });
+      state.categories = state.categories.filter(c => c.id !== catId);
       renderCategoryManageList();
-      refreshAllViews();
+      renderManageMenuTable();
+      renderPOSCategories();
+      postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
       showToast('Kategori dihapus.', 'info');
     }
 
     // ==================== MODULE 4: INPUT BELANJA ====================
     document.getElementById('expense-date-input').value = getTodayStr();
+    document.getElementById('expense-date-input').addEventListener('input', renderSavedExpenses);
     document.getElementById('expense-date-input').addEventListener('change', renderSavedExpenses);
 
     function initIngredientsDatalist() {
       const dl = document.getElementById('ingredients-datalist');
-      dl.innerHTML = EXPENSE_INGREDIENTS.map(i => `<option value="${i}">`).join('');
+      dl.innerHTML = EXPENSE_INGREDIENTS.map(item => `<option value="${item}"></option>`).join('');
+    }
+
+    function initExpenseForm() {
+      initIngredientsDatalist();
+      const tbody = document.getElementById('expense-rows-tbody');
+      if (tbody.children.length === 0) {
+        addExpenseRow();
+      }
+      renderSavedExpenses();
     }
 
     function addExpenseRow() {
       const tbody = document.getElementById('expense-rows-tbody');
       const tr = document.createElement('tr');
       tr.className = 'expense-item-row';
-
       tr.innerHTML = `
         <td class="py-2.5 pr-2">
-          <input type="text" list="ingredients-datalist" placeholder="Pilih atau ketik nama bahan..."
-            class="exp-name w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-600" />
+          <input type="text" list="ingredients-datalist" placeholder="Ketik atau pilih nama bahan..."
+            class="exp-item-select w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-600" />
         </td>
         <td class="py-2.5 px-2">
           <input type="number" step="0.01" min="0" placeholder="1.5"
-            class="exp-qty w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold" />
+            class="exp-qty-input w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold" />
         </td>
         <td class="py-2.5 px-2">
-          <input type="number" min="0" placeholder="0" oninput="recalcExpenseTotal()"
-            class="exp-price w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-extrabold text-slate-900" />
+          <input type="number" min="0" placeholder="0" oninput="recalculateExpenseTotal()"
+            class="exp-price-input w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold text-right" />
         </td>
         <td class="py-2.5 pl-2 text-center">
-          <button type="button" onclick="this.closest('tr').remove(); recalcExpenseTotal();"
-            class="p-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600">
+          <button type="button" onclick="removeExpenseRow(this)" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </td>
@@ -2900,63 +2914,72 @@
       lucide.createIcons();
     }
 
-    function recalcExpenseTotal() {
+    function removeExpenseRow(btn) {
+      const tbody = document.getElementById('expense-rows-tbody');
+      if (tbody.children.length <= 1) {
+        btn.closest('tr').querySelector('.exp-item-select').value = '';
+        btn.closest('tr').querySelector('.exp-price-input').value = '';
+        btn.closest('tr').querySelector('.exp-qty-input').value = '';
+      } else {
+        btn.closest('tr').remove();
+      }
+      recalculateExpenseTotal();
+    }
+
+    function recalculateExpenseTotal() {
       let total = 0;
-      document.querySelectorAll('.exp-price').forEach(inp => {
+      document.querySelectorAll('.exp-price-input').forEach(inp => {
         total += Number(inp.value) || 0;
       });
       document.getElementById('expense-total-display').textContent = formatRupiah(total);
       return total;
     }
 
-    async function saveExpenseData() {
-      const dateStr = document.getElementById('expense-date-input').value;
-      const activeBranch = getActiveBranchKey();
+    function saveExpenseData() {
+      const dateStr = document.getElementById('expense-date-input').value || getTodayStr();
+      const branch = getActiveBranchForWrite();
       const rows = document.querySelectorAll('.expense-item-row');
       const items = [];
 
       rows.forEach(r => {
-        const name = r.querySelector('.exp-name').value.trim();
-        const qty = parseFloat(r.querySelector('.exp-qty').value) || 0;
-        const price = Number(r.querySelector('.exp-price').value) || 0;
+        const name = r.querySelector('.exp-item-select').value.trim();
+        const qty = r.querySelector('.exp-qty-input').value;
+        const price = Number(r.querySelector('.exp-price-input').value) || 0;
         if (name && price > 0) {
-          items.push({ name, qty, price });
+          items.push({ name, qty: qty ? Number(qty) : null, price });
         }
       });
 
       if (items.length === 0) {
-        showToast('Isi minimal satu Nama Bahan dan Harga Beli > 0.', 'error');
+        showToast('Isi minimal satu nama bahan dan harga beli (> Rp 0)', 'error');
         return;
       }
 
       const totalAmount = items.reduce((s, i) => s + i.price, 0);
-      const expenseRecord = {
+      state.expenses.unshift({
         id: 'exp-' + Date.now(),
         dateStr,
-        branch: activeBranch,
+        branch,
         items,
         totalAmount
-      };
-
-      state.expenses.unshift(expenseRecord);
-      await postToGoogleSheets('SYNC_EXPENSES', { expenses: state.expenses });
+      });
 
       document.getElementById('expense-rows-tbody').innerHTML = '';
       addExpenseRow();
-      recalcExpenseTotal();
+      recalculateExpenseTotal();
       renderSavedExpenses();
-      renderCashLedgerTable();
-      showToast(`Belanja sebesar ${formatRupiah(totalAmount)} berhasil disimpan!`, 'success');
+      postToGoogleSheets('SYNC_EXPENSES', { expenses: state.expenses });
+      showToast(`Belanja tanggal ${dateStr} (${formatRupiah(totalAmount)}) berhasil disimpan!`, 'success');
     }
 
     function renderSavedExpenses() {
-      const dateStr = document.getElementById('expense-date-input').value;
+      const dateStr = normalizeDateStr(document.getElementById('expense-date-input').value);
       const branch = state.selectedBranch;
       const admin = isAdminUser();
       const container = document.getElementById('expense-saved-list');
 
       const list = state.expenses.filter(e =>
-        e.dateStr === dateStr && (branch === 'ALL' || e.branch === branch)
+        normalizeDateStr(e.dateStr) === dateStr && (branch === 'ALL' || e.branch === branch)
       );
 
       if (list.length === 0) {
@@ -2964,12 +2987,14 @@
         return;
       }
 
-      container.innerHTML = list.map(exp => `
+      container.innerHTML = list.map(exp => {
+        const items = Array.isArray(exp.items) ? exp.items : [];
+        return `
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div class="font-bold text-slate-800">${exp.branch} (${exp.dateStr})</div>
+            <div class="font-bold text-slate-800">${exp.branch} (${normalizeDateStr(exp.dateStr)})</div>
             <div class="text-xs text-slate-600 mt-0.5">
-              ${exp.items.map(i => `${i.name} ${i.qty ? '(' + i.qty + ')' : ''}: ${formatRupiah(i.price)}`).join(' • ')}
+              ${items.map(i => `${i.name} ${i.qty ? '(' + i.qty + ')' : ''}: ${formatRupiah(i.price)}`).join(' • ')}
             </div>
           </div>
           <div class="flex items-center gap-3 shrink-0">
@@ -2986,7 +3011,8 @@
             ` : ''}
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
       lucide.createIcons();
     }
 
@@ -2994,80 +3020,84 @@
       if (!isAdminUser()) return;
       const exp = state.expenses.find(e => e.id === expId);
       if (!exp) return;
+
       document.getElementById('edit-expense-id').value = exp.id;
       const container = document.getElementById('edit-expense-items-container');
-      container.innerHTML = exp.items.map(item => `
-        <div class="edit-exp-row grid grid-cols-12 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-          <input type="text" list="ingredients-datalist" value="${item.name}" class="edit-exp-name col-span-5 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold" />
-          <input type="number" step="0.01" value="${item.qty || ''}" placeholder="Qty" class="edit-exp-qty col-span-3 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold" />
-          <input type="number" value="${item.price}" class="edit-exp-price col-span-4 px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs font-extrabold" />
+      container.innerHTML = exp.items.map((item, idx) => `
+        <div class="grid grid-cols-12 gap-2 items-center edit-exp-row">
+          <input type="text" list="ingredients-datalist" value="${item.name}" class="col-span-6 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold edit-exp-name" />
+          <input type="number" step="0.01" value="${item.qty || ''}" placeholder="Qty" class="col-span-2 px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold edit-exp-qty" />
+          <input type="number" value="${item.price}" class="col-span-4 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-right edit-exp-price" />
         </div>
       `).join('');
       openModal('edit-expense-modal');
     }
 
-    async function saveEditedExpense() {
+    function saveEditedExpense() {
+      if (!isAdminUser()) return;
       const id = document.getElementById('edit-expense-id').value;
       const exp = state.expenses.find(e => e.id === id);
       if (!exp) return;
 
       const updatedItems = [];
-      document.querySelectorAll('.edit-exp-row').forEach(r => {
-        const name = r.querySelector('.edit-exp-name').value.trim();
-        const qty = parseFloat(r.querySelector('.edit-exp-qty').value) || 0;
-        const price = Number(r.querySelector('.edit-exp-price').value) || 0;
-        if (name && price > 0) updatedItems.push({ name, qty, price });
+      document.querySelectorAll('.edit-exp-row').forEach(row => {
+        const name = row.querySelector('.edit-exp-name').value.trim();
+        const qtyVal = row.querySelector('.edit-exp-qty').value;
+        const price = Number(row.querySelector('.edit-exp-price').value) || 0;
+        if (name && price > 0) {
+          updatedItems.push({ name, qty: qtyVal ? Number(qtyVal) : null, price });
+        }
       });
 
       if (updatedItems.length === 0) {
-        showToast('Minimal satu item belanja harus valid.', 'error');
+        showToast('Minimal harus ada 1 item belanja valid.', 'error');
         return;
       }
 
       exp.items = updatedItems;
       exp.totalAmount = updatedItems.reduce((s, i) => s + i.price, 0);
-      await postToGoogleSheets('SYNC_EXPENSES', { expenses: state.expenses });
       closeModal('edit-expense-modal');
-      refreshAllViews();
-      showToast('Data belanja diperbarui!', 'success');
+      renderSavedExpenses();
+      postToGoogleSheets('SYNC_EXPENSES', { expenses: state.expenses });
+      showToast('Data belanja berhasil diperbarui oleh Admin.', 'success');
     }
 
-    function deleteExpenseRecord(id) {
+    function deleteExpenseRecord(expId) {
       if (!isAdminUser()) return;
       showConfirmDialog({
-        title: 'Hapus Riwayat Belanja?',
-        message: 'Data belanja ini akan dihapus dan otomatis memperbarui Laporan & Saldo Tunai.',
+        title: 'Hapus Catatan Belanja?',
+        message: 'Data belanja ini akan dihapus secara permanen dari laporan keuangan & kas.',
         confirmText: 'Ya, Hapus',
         isDanger: true,
-        onConfirm: async () => {
-          state.expenses = state.expenses.filter(e => e.id !== id);
-          await postToGoogleSheets('SYNC_EXPENSES', { expenses: state.expenses });
-          refreshAllViews();
-          showToast('Data belanja dihapus.', 'info');
+        onConfirm: () => {
+          state.expenses = state.expenses.filter(e => e.id !== expId);
+          renderSavedExpenses();
+          postToGoogleSheets('SYNC_EXPENSES', { expenses: state.expenses });
+          showToast('Catatan belanja berhasil dihapus.', 'info');
         }
       });
     }
 
     // ==================== MODULE 5: INPUT PENJUALAN ONLINE ====================
     document.getElementById('online-date-input').value = getTodayStr();
+    document.getElementById('online-date-input').addEventListener('input', renderOnlineSalesTable);
     document.getElementById('online-date-input').addEventListener('change', renderOnlineSalesTable);
 
     function resetOnlineForm() {
+      document.getElementById('online-sales-form').reset();
       document.getElementById('online-edit-id').value = '';
+      document.getElementById('online-qris').value = 0;
+      document.getElementById('online-voucher').value = 0;
       document.getElementById('online-form-title').textContent = 'Form Rekap Platform';
       document.getElementById('online-submit-label').textContent = 'Simpan Penjualan';
       document.getElementById('online-cancel-edit-btn').classList.add('hidden');
-      document.getElementById('online-gross').value = '';
-      document.getElementById('online-qris').value = '0';
-      document.getElementById('online-voucher').value = '0';
-      document.getElementById('online-netsell').value = '';
     }
 
-    document.getElementById('online-sales-form').addEventListener('submit', async (e) => {
+    document.getElementById('online-sales-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const editId = document.getElementById('online-edit-id').value;
-      const dateStr = document.getElementById('online-date-input').value;
-      const activeBranch = getActiveBranchKey();
+      const dateStr = document.getElementById('online-date-input').value || getTodayStr();
+      const branch = getActiveBranchForWrite();
       const platform = document.getElementById('online-platform').value;
       const grossSales = Number(document.getElementById('online-gross').value) || 0;
       const qrisAmount = Number(document.getElementById('online-qris').value) || 0;
@@ -3075,91 +3105,91 @@
       const netSell = Number(document.getElementById('online-netsell').value) || 0;
 
       if (editId && isAdminUser()) {
-        const idx = state.onlineSales.findIndex(o => o.id === editId);
-        if (idx > -1) {
-          state.onlineSales[idx] = {
-            ...state.onlineSales[idx],
-            dateStr,
-            platform,
-            grossSales,
-            qrisAmount,
-            voucherAmount,
-            netSell
-          };
+        const rec = state.onlineSales.find(o => o.id === editId);
+        if (rec) {
+          rec.platform = platform;
+          rec.grossSales = grossSales;
+          rec.qrisAmount = qrisAmount;
+          rec.voucherAmount = voucherAmount;
+          rec.netSell = netSell;
         }
-        showToast(`Data ${platform} berhasil diperbarui!`, 'success');
+        showToast('Data penjualan online berhasil diperbarui!', 'success');
       } else {
-        const record = {
+        state.onlineSales.unshift({
           id: 'on-' + Date.now(),
           dateStr,
-          branch: activeBranch,
+          branch,
           platform,
           grossSales,
           qrisAmount,
           voucherAmount,
           netSell
-        };
-        state.onlineSales.unshift(record);
-        showToast(`Penjualan ${platform} berhasil disimpan!`, 'success');
+        });
+        showToast(`Penjualan ${platform} (${formatRupiah(netSell)}) disimpan!`, 'success');
       }
 
-      await postToGoogleSheets('SYNC_ONLINE_SALES', { onlineSales: state.onlineSales });
       resetOnlineForm();
       renderOnlineSalesTable();
+      postToGoogleSheets('SYNC_ONLINE_SALES', { onlineSales: state.onlineSales });
     });
 
     function editOnlineSaleRecord(id) {
       if (!isAdminUser()) return;
-      const o = state.onlineSales.find(x => x.id === id);
-      if (!o) return;
-      document.getElementById('online-edit-id').value = o.id;
-      document.getElementById('online-form-title').textContent = 'Edit Penjualan Online (Admin)';
+      const rec = state.onlineSales.find(o => o.id === id);
+      if (!rec) return;
+
+      document.getElementById('online-edit-id').value = rec.id;
+      document.getElementById('online-platform').value = rec.platform;
+      document.getElementById('online-gross').value = rec.grossSales;
+      document.getElementById('online-qris').value = rec.qrisAmount;
+      document.getElementById('online-voucher').value = rec.voucherAmount;
+      document.getElementById('online-netsell').value = rec.netSell;
+
+      document.getElementById('online-form-title').textContent = 'Edit Rekap Platform (Admin)';
       document.getElementById('online-submit-label').textContent = 'Update Penjualan';
       document.getElementById('online-cancel-edit-btn').classList.remove('hidden');
-      document.getElementById('online-platform').value = o.platform;
-      document.getElementById('online-gross').value = o.grossSales;
-      document.getElementById('online-qris').value = o.qrisAmount;
-      document.getElementById('online-voucher').value = o.voucherAmount;
-      document.getElementById('online-netsell').value = o.netSell;
     }
 
     function deleteOnlineSaleRecord(id) {
       if (!isAdminUser()) return;
       showConfirmDialog({
         title: 'Hapus Penjualan Online?',
-        message: 'Data penjualan platform ini akan dihapus dari rekap & laporan keuangan.',
+        message: 'Data rekap penjualan platform ini akan dihapus.',
         confirmText: 'Ya, Hapus',
         isDanger: true,
-        onConfirm: async () => {
+        onConfirm: () => {
           state.onlineSales = state.onlineSales.filter(o => o.id !== id);
-          await postToGoogleSheets('SYNC_ONLINE_SALES', { onlineSales: state.onlineSales });
           renderOnlineSalesTable();
+          postToGoogleSheets('SYNC_ONLINE_SALES', { onlineSales: state.onlineSales });
           showToast('Data penjualan online dihapus.', 'info');
         }
       });
     }
 
     function renderOnlineSalesTable() {
-      const dateStr = document.getElementById('online-date-input').value;
+      const dateStr = normalizeDateStr(document.getElementById('online-date-input').value);
       const branch = state.selectedBranch;
       const admin = isAdminUser();
       const tbody = document.getElementById('online-sales-tbody');
 
       const filtered = state.onlineSales.filter(o =>
-        o.dateStr === dateStr && (branch === 'ALL' || o.branch === branch)
+        normalizeDateStr(o.dateStr) === dateStr && (branch === 'ALL' || o.branch === branch)
       );
 
       const totalNet = filtered.reduce((s, o) => s + Number(o.netSell), 0);
       document.getElementById('online-total-netsell').textContent = formatRupiah(totalNet);
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada data penjualan online tanggal ${dateStr}.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada input penjualan online pada tanggal ${dateStr}.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered.map(o => `
         <tr>
-          <td class="p-3 font-bold text-slate-900">${o.platform} <div class="text-[11px] font-normal text-slate-400">${o.branch}</div></td>
+          <td class="p-3 font-bold text-slate-900">
+            ${o.platform}
+            <span class="block text-[11px] font-normal text-slate-400">${o.branch}</span>
+          </td>
           <td class="p-3 text-right font-semibold">${formatRupiah(o.grossSales)}</td>
           <td class="p-3 text-right text-slate-600">${formatRupiah(o.qrisAmount)}</td>
           <td class="p-3 text-right text-slate-600">${formatRupiah(o.voucherAmount)}</td>
@@ -3174,7 +3204,7 @@
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
-            ` : `<span class="text-xs text-slate-300">-</span>`}
+            ` : `<span class="text-xs text-slate-400">Terkunci</span>`}
           </td>
         </tr>
       `).join('');
@@ -3182,152 +3212,164 @@
     }
 
     // ==================== MODULE 6: LAPORAN KEUANGAN (ADMIN ONLY) ====================
-    document.getElementById('report-date-start').value = getTodayStr();
-    document.getElementById('report-date-end').value = getTodayStr();
-
-    document.getElementById('report-period-preset').addEventListener('change', (e) => {
-      const preset = e.target.value;
-      const now = new Date();
+    function setReportPresetDates(preset) {
+      const today = new Date();
       const endStr = getTodayStr();
-      let startDate = new Date();
+      let startStr = endStr;
 
-      if (preset === 'today') {
-        startDate = now;
-      } else if (preset === 'week') {
-        startDate.setDate(now.getDate() - 6);
+      if (preset === 'week') {
+        const d = new Date(today);
+        d.setDate(d.getDate() - 6);
+        startStr = d.toISOString().split('T')[0];
       } else if (preset === 'month') {
-        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+        startStr = endStr.slice(0, 8) + '01';
       }
 
       if (preset !== 'custom') {
-        const offset = startDate.getTimezoneOffset() * 60000;
-        document.getElementById('report-date-start').value = new Date(startDate.getTime() - offset).toISOString().split('T')[0];
+        document.getElementById('report-date-start').value = startStr;
         document.getElementById('report-date-end').value = endStr;
       }
-      renderFinancialReport();
-    });
+      renderReportsPage();
+    }
 
+    document.getElementById('report-period-preset').addEventListener('change', function () {
+      setReportPresetDates(this.value);
+    });
     ['report-date-start', 'report-date-end'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         document.getElementById('report-period-preset').value = 'custom';
-        renderFinancialReport();
+        renderReportsPage();
       });
     });
 
-    function getFilteredReportData() {
+    function getReportFilteredData() {
+      const start = document.getElementById('report-date-start').value || getTodayStr();
+      const end = document.getElementById('report-date-end').value || getTodayStr();
       const branch = state.selectedBranch;
-      const start = document.getElementById('report-date-start').value;
-      const end = document.getElementById('report-date-end').value;
 
-      const txs = state.transactions.filter(t =>
-        t.status === 'Selesai' &&
-        (branch === 'ALL' || t.branch === branch) &&
-        (!start || t.dateStr >= start) &&
-        (!end || t.dateStr <= end)
-      );
+      const txs = state.transactions.filter(t => {
+        const d = normalizeDateStr(t.dateStr);
+        return t.status === 'Selesai' &&
+          (branch === 'ALL' || t.branch === branch) &&
+          d >= start && d <= end;
+      });
+      const exps = state.expenses.filter(e => {
+        const d = normalizeDateStr(e.dateStr);
+        return (branch === 'ALL' || e.branch === branch) &&
+          d >= start && d <= end;
+      });
+      const onlines = state.onlineSales.filter(o => {
+        const d = normalizeDateStr(o.dateStr);
+        return (branch === 'ALL' || o.branch === branch) &&
+          d >= start && d <= end;
+      });
 
-      const exps = state.expenses.filter(e =>
-        (branch === 'ALL' || e.branch === branch) &&
-        (!start || e.dateStr >= start) &&
-        (!end || e.dateStr <= end)
-      );
-
-      const onlines = state.onlineSales.filter(o =>
-        (branch === 'ALL' || o.branch === branch) &&
-        (!start || o.dateStr >= start) &&
-        (!end || o.dateStr <= end)
-      );
-
-      return { txs, exps, onlines };
+      return { start, end, branch, txs, exps, onlines };
     }
 
-    function renderFinancialReport() {
-      const { txs, exps, onlines } = getFilteredReportData();
+    function renderReportsPage() {
+      if (!isAdminUser()) return;
+      if (!document.getElementById('report-date-start').value) {
+        document.getElementById('report-date-start').value = getTodayStr();
+        document.getElementById('report-date-end').value = getTodayStr();
+      }
+
+      const { txs, exps, onlines } = getReportFilteredData();
 
       const posIncome = txs.reduce((s, t) => s + Number(t.grandTotal), 0);
       const onlineIncome = onlines.reduce((s, o) => s + Number(o.netSell), 0);
       const totalIncome = posIncome + onlineIncome;
       const totalExpense = exps.reduce((s, e) => s + Number(e.totalAmount), 0);
-      const profit = totalIncome - totalExpense;
-      const margin = totalIncome > 0 ? ((profit / totalIncome) * 100).toFixed(1) : '0.0';
+      const netProfit = totalIncome - totalExpense;
+      const margin = totalIncome > 0 ? ((netProfit / totalIncome) * 100).toFixed(1) : '0.0';
 
       document.getElementById('rep-kpi-income').textContent = formatRupiah(totalIncome);
       document.getElementById('rep-kpi-income-sub').textContent = `POS: ${formatRupiah(posIncome)} | Online: ${formatRupiah(onlineIncome)}`;
       document.getElementById('rep-kpi-expense').textContent = formatRupiah(totalExpense);
-      document.getElementById('rep-kpi-profit').textContent = formatRupiah(profit);
-      document.getElementById('rep-kpi-profit').className = `text-2xl font-extrabold mt-1 ${profit >= 0 ? 'text-emerald-600' : 'text-red-600'}`;
+      document.getElementById('rep-kpi-profit').textContent = formatRupiah(netProfit);
       document.getElementById('rep-kpi-margin').textContent = `${margin}%`;
 
-      // Platform Commission Cards:
-      // Formula: (Penjualan Platform - (Net Sell Platform - QRIS Platform)) / Penjualan Platform
       const commGrid = document.getElementById('rep-commission-grid');
       commGrid.innerHTML = ONLINE_PLATFORMS.map(plat => {
-        const rows = onlines.filter(o => o.platform === plat);
-        const gross = rows.reduce((s, r) => s + Number(r.grossSales), 0);
-        const net = rows.reduce((s, r) => s + Number(r.netSell), 0);
-        const qris = rows.reduce((s, r) => s + Number(r.qrisAmount), 0);
+        const platRows = onlines.filter(o => o.platform === plat);
+        const gross = platRows.reduce((s, r) => s + Number(r.grossSales), 0);
+        const net = platRows.reduce((s, r) => s + Number(r.netSell), 0);
+        const qris = platRows.reduce((s, r) => s + Number(r.qrisAmount), 0);
 
         let commPct = 0;
         if (gross > 0) {
           commPct = ((gross - (net - qris)) / gross) * 100;
         }
-
         return `
           <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-            <div class="text-xs font-extrabold text-slate-700">${plat}</div>
+            <div class="text-xs font-extrabold text-slate-500 uppercase">${plat}</div>
             <div class="text-xl font-extrabold text-brand-600 mt-1">${commPct.toFixed(1)}%</div>
             <div class="text-[11px] text-slate-400 mt-0.5">Omzet: ${formatRupiah(gross)}</div>
           </div>
         `;
       }).join('');
 
-      // Top 20 Best Selling POS Menus
-      const menuMap = {};
+      const menuAgg = {};
       txs.forEach(t => {
         t.items.forEach(item => {
-          if (!menuMap[item.name]) {
-            menuMap[item.name] = { name: item.name, qty: 0, revenue: 0 };
+          if (!menuAgg[item.name]) {
+            menuAgg[item.name] = { name: item.name, qty: 0, revenue: 0 };
           }
-          menuMap[item.name].qty += Number(item.qty);
-          menuMap[item.name].revenue += Number(item.qty) * Number(item.price);
+          menuAgg[item.name].qty += Number(item.qty);
+          menuAgg[item.name].revenue += Number(item.qty) * Number(item.price);
         });
       });
 
-      const top20 = Object.values(menuMap)
-        .sort((a, b) => b.qty - a.qty)
-        .slice(0, 20);
-
-      const topTbody = document.getElementById('rep-top-menus-tbody');
+      const top20 = Object.values(menuAgg).sort((a, b) => b.qty - a.qty).slice(0, 20);
+      const tbody = document.getElementById('rep-top-menus-tbody');
       if (top20.length === 0) {
-        topTbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada data penjualan POS pada periode ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada data penjualan menu POS pada periode ini.</td></tr>`;
       } else {
-        topTbody.innerHTML = top20.map((m, idx) => `
+        tbody.innerHTML = top20.map((m, idx) => `
           <tr>
             <td class="p-3.5 text-center font-extrabold text-brand-600">#${idx + 1}</td>
             <td class="p-3.5 font-bold text-slate-900">${m.name}</td>
-            <td class="p-3.5 text-center font-extrabold text-slate-800">${m.qty} Porsi</td>
-            <td class="p-3.5 text-right font-extrabold text-emerald-600">${formatRupiah(m.revenue)}</td>
+            <td class="p-3.5 text-center font-extrabold">${m.qty} Porsi</td>
+            <td class="p-3.5 text-right font-bold text-slate-800">${formatRupiah(m.revenue)}</td>
           </tr>
         `).join('');
       }
     }
 
     function exportReportToExcel() {
-      const { txs, exps, onlines } = getFilteredReportData();
+      const { start, end, branch, txs, exps, onlines } = getReportFilteredData();
       const wb = XLSX.utils.book_new();
 
-      const txRows = txs.map(t => ({
+      const posIncome = txs.reduce((s, t) => s + Number(t.grandTotal), 0);
+      const onlineIncome = onlines.reduce((s, o) => s + Number(o.netSell), 0);
+      const totalExpense = exps.reduce((s, e) => s + Number(e.totalAmount), 0);
+
+      const summaryData = [
+        ['LAPORAN KEUANGAN BAKMI ALFA'],
+        ['Cabang', branch === 'ALL' ? 'Semua Cabang' : branch],
+        ['Periode', `${start} s/d ${end}`],
+        [],
+        ['Keterangan', 'Nominal (Rp)'],
+        ['Pendapatan Kasir (POS)', posIncome],
+        ['Pendapatan Penjualan Online (Net Sell)', onlineIncome],
+        ['Total Penghasilan', posIncome + onlineIncome],
+        ['Total Belanja', totalExpense],
+        ['Keuntungan Bersih', (posIncome + onlineIncome) - totalExpense]
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryData), 'Ringkasan');
+
+      const txSheetData = txs.map(t => ({
         Invoice: t.invoice,
-        Tanggal: t.dateStr,
+        Waktu: t.timestamp,
         Cabang: t.branch,
         Jenis: t.orderType,
+        Metode: t.paymentMethod,
         Total_Item: t.totalQty,
-        Total_Bayar: t.grandTotal,
-        Metode: t.paymentMethod
+        Total_Bayar: t.grandTotal
       }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txRows), 'Penjualan_POS');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txSheetData), 'Transaksi_POS');
 
-      const onlineRows = onlines.map(o => ({
+      const onlineSheetData = onlines.map(o => ({
         Tanggal: o.dateStr,
         Cabang: o.branch,
         Platform: o.platform,
@@ -3336,237 +3378,217 @@
         Voucher_Platform: o.voucherAmount,
         Net_Sell: o.netSell
       }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(onlineRows), 'Penjualan_Online');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(onlineSheetData), 'Penjualan_Online');
 
-      const expRows = exps.map(e => ({
-        Tanggal: e.dateStr,
-        Cabang: e.branch,
-        Total_Belanja: e.totalAmount,
-        Rincian: e.items.map(i => `${i.name} (${i.price})`).join(', ')
-      }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expRows), 'Belanja');
-
-      XLSX.writeFile(wb, `Laporan_Bakmi_Alfa_${getTodayStr()}.xlsx`);
+      XLSX.writeFile(wb, `Laporan_Bakmi_Alfa_${start}_${end}.xlsx`);
       showToast('File Excel laporan berhasil diunduh!', 'success');
     }
 
-    // ==================== MODULE 7: PENGATURAN (PER CABANG + ADMIN BRANCH/RBAC/GSHEET) ====================
-    function renderSettingsView() {
-      if (!state.currentUser) return;
-      const targetBranch = getActiveBranchKey();
+    // ==================== MODULE 7: PENGATURAN PER CABANG ====================
+    function loadSettingsForm() {
+      const targetBranch = getActiveBranchForWrite();
       const cfg = getBranchConfig(targetBranch);
-      const admin = isAdminUser();
 
       ['settings-target-badge-1', 'settings-target-badge-2', 'settings-target-badge-3'].forEach(id => {
         document.getElementById(id).textContent = targetBranch;
       });
 
-      document.getElementById('set-resto-name').value = cfg.restaurantName;
-      document.getElementById('set-resto-address').value = cfg.address;
-      document.getElementById('set-resto-phone').value = cfg.phone;
-      document.getElementById('set-resto-footer').value = cfg.footerMessage;
-      document.getElementById('set-tax-enabled').checked = !!cfg.taxEnabled;
+      document.getElementById('set-resto-name').value = cfg.restoName;
+      document.getElementById('set-resto-address').value = cfg.restoAddress;
+      document.getElementById('set-resto-phone').value = cfg.restoPhone;
+      document.getElementById('set-resto-footer').value = cfg.restoFooter;
+
+      document.getElementById('set-tax-enabled').checked = Boolean(cfg.taxEnabled);
       document.getElementById('set-tax-percent').value = cfg.taxPercent || 0;
-      document.getElementById('set-service-enabled').checked = !!cfg.serviceEnabled;
+      document.getElementById('set-service-enabled').checked = Boolean(cfg.serviceEnabled);
       document.getElementById('set-service-percent').value = cfg.servicePercent || 0;
 
-      document.getElementById('wifi-printer-ip').value = cfg.wifiIp || '';
-      document.getElementById('wifi-status-text').textContent = cfg.wifiIp
-        ? `Tersimpan (${targetBranch}): ${cfg.wifiIp}`
-        : 'Belum dikonfigurasi';
-
       document.querySelectorAll('input[name="paper-size"]').forEach(r => {
-        r.checked = r.value === cfg.paperSize;
-        r.onchange = async () => {
-          cfg.paperSize = r.value;
-          await postToGoogleSheets('SAVE_SETTINGS', { branchSettings: state.branchSettings });
-          showToast(`Ukuran kertas ${targetBranch} diubah ke ${r.value}`, 'info');
-        };
+        r.checked = r.value === (cfg.paperSize || '58mm');
       });
 
-      if (admin) {
+      document.getElementById('wifi-printer-ip').value = cfg.wifiIp || '';
+      document.getElementById('wifi-status-text').textContent = cfg.wifiIp ? 'Terhubung ke IP: ' + cfg.wifiIp : 'Belum dikonfigurasi';
+
+      if (isAdminUser()) {
         document.getElementById('set-apps-script-url').value = state.appsScriptUrl || '';
-
-        // Render Branch List
-        const brContainer = document.getElementById('settings-branches-list');
-        brContainer.innerHTML = state.branches.map((b, idx) => `
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-            <span class="font-bold text-xs sm:text-sm text-slate-900">${idx + 1}. ${b}</span>
-            ${state.branches.length > 1 ? `
-              <button type="button" onclick="deleteBranchItem('${b.replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-red-50 text-red-600">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              </button>
-            ` : ''}
-          </div>
-        `).join('');
-
-        // Render RBAC Users List
-        const usersContainer = document.getElementById('settings-users-list');
-        usersContainer.innerHTML = state.users.map(u => `
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-            <div>
-              <div class="font-bold text-sm text-slate-900">${u.name} <span class="text-xs font-normal text-brand-600">(@${u.username})</span></div>
-              <div class="text-xs text-slate-500">${u.branch === 'ALL' ? 'Admin Semua Cabang' : u.branch}</div>
-            </div>
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="openUserModal('${u.id}')" class="p-2 rounded-lg bg-white border border-slate-200 hover:bg-amber-50 text-amber-700">
-                <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
-              </button>
-              ${u.username !== 'admin' ? `
-                <button type="button" onclick="deleteUserAccount('${u.id}')" class="p-2 rounded-lg bg-white border border-slate-200 hover:bg-red-50 text-red-600">
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
-              ` : ''}
-            </div>
-          </div>
-        `).join('');
+        renderBranchesSettingsList();
+        renderUsersSettingsList();
       }
-      lucide.createIcons();
+      updatePrinterStatusUI();
     }
 
-    async function saveBranchSettings() {
-      const targetBranch = getActiveBranchKey();
+    function saveBranchSettings() {
+      const targetBranch = getActiveBranchForWrite();
       const cfg = getBranchConfig(targetBranch);
 
-      cfg.restaurantName = document.getElementById('set-resto-name').value.trim() || 'BAKMI ALFA';
-      cfg.address = document.getElementById('set-resto-address').value.trim();
-      cfg.phone = document.getElementById('set-resto-phone').value.trim();
-      cfg.footerMessage = document.getElementById('set-resto-footer').value.trim();
+      cfg.restoName = document.getElementById('set-resto-name').value.trim() || 'BAKMI ALFA';
+      cfg.restoAddress = document.getElementById('set-resto-address').value.trim();
+      cfg.restoPhone = document.getElementById('set-resto-phone').value.trim();
+      cfg.restoFooter = document.getElementById('set-resto-footer').value;
+
       cfg.taxEnabled = document.getElementById('set-tax-enabled').checked;
       cfg.taxPercent = Number(document.getElementById('set-tax-percent').value) || 0;
       cfg.serviceEnabled = document.getElementById('set-service-enabled').checked;
       cfg.servicePercent = Number(document.getElementById('set-service-percent').value) || 0;
 
-      await postToGoogleSheets('SAVE_SETTINGS', { branchSettings: state.branchSettings });
-      calculateCartTotals();
-      showToast(`Pengaturan ${targetBranch} berhasil disimpan!`, 'success');
+      const selectedPaper = document.querySelector('input[name="paper-size"]:checked');
+      if (selectedPaper) cfg.paperSize = selectedPaper.value;
+
+      renderPOSCart();
+      postToGoogleSheets('SAVE_BRANCH_SETTINGS', { branchSettings: state.branchSettings });
+      showToast(`Pengaturan untuk ${targetBranch} berhasil disimpan!`, 'success');
     }
 
-    // Admin Branch Add/Delete
-    async function addNewBranch() {
+    function renderBranchesSettingsList() {
+      if (!isAdminUser()) return;
+      const container = document.getElementById('settings-branches-list');
+      container.innerHTML = state.branches.map(b => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="font-bold text-xs text-slate-900">${b.name}</div>
+          ${state.branches.length > 1 ? `
+            <button type="button" onclick="deleteBranchItem('${b.id}')" class="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          ` : ''}
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function addNewBranch() {
       if (!isAdminUser()) return;
       const input = document.getElementById('new-branch-input');
       const name = input.value.trim();
       if (!name) return;
-      if (state.branches.includes(name)) {
-        showToast('Nama cabang sudah ada.', 'warning');
+
+      if (state.branches.some(b => b.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Nama cabang sudah terdaftar!', 'warning');
         return;
       }
-      state.branches.push(name);
-      getBranchConfig(name);
+
+      state.branches.push({ id: 'br-' + Date.now(), name });
+      state.branchSettings[name] = defaultBranchConfig(name);
       input.value = '';
-      await postToGoogleSheets('SYNC_BRANCHES', { branches: state.branches });
       populateBranchSelectors();
-      renderSettingsView();
-      showToast(`Cabang "${name}" ditambahkan!`, 'success');
+      renderBranchesSettingsList();
+      postToGoogleSheets('SYNC_BRANCHES', { branches: state.branches });
+      postToGoogleSheets('SAVE_BRANCH_SETTINGS', { branchSettings: state.branchSettings });
+      showToast(`Cabang "${name}" berhasil ditambahkan!`, 'success');
     }
 
-    function deleteBranchItem(branchName) {
+    function deleteBranchItem(branchId) {
       if (!isAdminUser() || state.branches.length <= 1) return;
       showConfirmDialog({
         title: 'Hapus Cabang?',
-        message: `Cabang "${branchName}" akan dihapus dari daftar pilihan cabang.`,
+        message: 'Cabang ini akan dihapus dari daftar pilihan cabang aktif.',
         confirmText: 'Ya, Hapus',
         isDanger: true,
-        onConfirm: async () => {
-          state.branches = state.branches.filter(b => b !== branchName);
-          if (state.selectedBranch === branchName) state.selectedBranch = 'ALL';
-          await postToGoogleSheets('SYNC_BRANCHES', { branches: state.branches });
+        onConfirm: () => {
+          const target = state.branches.find(b => b.id === branchId);
+          state.branches = state.branches.filter(b => b.id !== branchId);
+          if (target && state.selectedBranch === target.name) {
+            state.selectedBranch = 'ALL';
+          }
           populateBranchSelectors();
-          renderSettingsView();
-          showToast('Cabang dihapus.', 'info');
+          renderBranchesSettingsList();
+          postToGoogleSheets('SYNC_BRANCHES', { branches: state.branches });
+          showToast('Cabang berhasil dihapus.', 'info');
         }
       });
     }
 
-    async function saveAppsScriptUrl() {
+    function renderUsersSettingsList() {
       if (!isAdminUser()) return;
-      state.appsScriptUrl = document.getElementById('set-apps-script-url').value.trim();
-      saveLocalState();
-      showToast('URL Google Apps Script disimpan!', 'success');
-      if (state.appsScriptUrl) {
-        await syncFromGoogleSheets(false);
-      }
+      const container = document.getElementById('settings-users-list');
+      container.innerHTML = state.users.map(u => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-xs text-slate-900">${u.name} <span class="text-brand-600">(@${u.username})</span></div>
+            <div class="text-[11px] text-slate-500">${u.role === 'admin' ? 'Administrator (Semua Cabang)' : u.branch}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="openUserModal('${u.id}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100">
+              <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+            </button>
+            ${u.username !== 'admin' ? `
+              <button type="button" onclick="deleteUser('${u.id}')" class="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
     }
 
-    // RBAC User CRUD
     function openUserModal(userId = null) {
       if (!isAdminUser()) return;
-      const brSel = document.getElementById('user-form-branch');
-      brSel.innerHTML = `<option value="ALL">Admin (Semua Cabang)</option>` +
-        state.branches.map(b => `<option value="${b}">${b}</option>`).join('');
+      const form = document.getElementById('user-crud-form');
+      form.reset();
+      document.getElementById('user-form-id').value = '';
+
+      const branchSel = document.getElementById('user-form-branch');
+      branchSel.innerHTML = `<option value="ALL">Administrator (Semua Cabang)</option>` +
+        state.branches.map(b => `<option value="${b.name}">${b.name}</option>`).join('');
 
       if (userId) {
         const u = state.users.find(x => x.id === userId);
-        document.getElementById('user-modal-title').textContent = 'Edit Akun Pengguna';
-        document.getElementById('user-form-id').value = u.id;
-        document.getElementById('user-form-name').value = u.name;
-        document.getElementById('user-form-username').value = u.username;
-        document.getElementById('user-form-password').value = u.password;
-        brSel.value = u.branch;
-      } else {
-        document.getElementById('user-modal-title').textContent = 'Tambah Akun Pengguna';
-        document.getElementById('user-crud-form').reset();
-        document.getElementById('user-form-id').value = '';
+        if (u) {
+          document.getElementById('user-form-id').value = u.id;
+          document.getElementById('user-form-name').value = u.name;
+          document.getElementById('user-form-username').value = u.username;
+          document.getElementById('user-form-password').value = u.password;
+          branchSel.value = u.branch;
+        }
       }
       openModal('user-form-modal');
     }
 
-    document.getElementById('user-crud-form').addEventListener('submit', async (e) => {
+    document.getElementById('user-crud-form').addEventListener('submit', function (e) {
       e.preventDefault();
       if (!isAdminUser()) return;
       const id = document.getElementById('user-form-id').value;
+      const name = document.getElementById('user-form-name').value.trim();
+      const username = document.getElementById('user-form-username').value.trim();
+      const password = document.getElementById('user-form-password').value.trim();
       const branch = document.getElementById('user-form-branch').value;
-      const userObj = {
-        id: id || 'u-' + Date.now(),
-        name: document.getElementById('user-form-name').value.trim(),
-        username: document.getElementById('user-form-username').value.trim(),
-        password: document.getElementById('user-form-password').value.trim(),
-        branch: branch,
-        role: branch === 'ALL' ? 'admin' : 'branch'
-      };
+      const role = branch === 'ALL' ? 'admin' : 'branch';
 
       if (id) {
-        const idx = state.users.findIndex(u => u.id === id);
-        if (idx > -1) state.users[idx] = userObj;
+        const u = state.users.find(x => x.id === id);
+        if (u) Object.assign(u, { name, username, password, branch, role });
       } else {
-        state.users.push(userObj);
+        state.users.push({ id: 'u-' + Date.now(), name, username, password, branch, role });
       }
 
-      await postToGoogleSheets('SYNC_USERS', { users: state.users });
       closeModal('user-form-modal');
-      renderSettingsView();
-      showToast('Akun pengguna berhasil disimpan!', 'success');
+      renderUsersSettingsList();
+      postToGoogleSheets('SYNC_USERS', { users: state.users });
+      showToast('Data akun pengguna berhasil disimpan!', 'success');
     });
 
-    function deleteUserAccount(id) {
+    function deleteUser(userId) {
       if (!isAdminUser()) return;
-      showConfirmDialog({
-        title: 'Hapus Akun Pengguna?',
-        message: 'Pengguna ini tidak akan bisa login lagi ke sistem.',
-        confirmText: 'Ya, Hapus',
-        isDanger: true,
-        onConfirm: async () => {
-          state.users = state.users.filter(u => u.id !== id);
-          await postToGoogleSheets('SYNC_USERS', { users: state.users });
-          renderSettingsView();
-          showToast('Akun pengguna dihapus.', 'info');
-        }
-      });
+      state.users = state.users.filter(u => u.id !== userId);
+      renderUsersSettingsList();
+      postToGoogleSheets('SYNC_USERS', { users: state.users });
+      showToast('Akun pengguna dihapus.', 'info');
+    }
+
+    function saveAppsScriptUrl() {
+      if (!isAdminUser()) return;
+      state.appsScriptUrl = document.getElementById('set-apps-script-url').value.trim();
+      saveLocalState();
+      syncFromGoogleSheets();
     }
 
     // ==================== MODULE 8: SALDO TUNAI BULANAN ====================
     document.getElementById('cash-month-input').value = getCurrentMonthStr();
-    document.getElementById('cash-month-input').addEventListener('change', renderCashLedgerTable);
-    document.getElementById('cash-opening-balance').addEventListener('input', () => {
-      const targetBranch = getActiveBranchKey();
-      const monthStr = document.getElementById('cash-month-input').value;
-      const ledger = ensureCashLedgerRecord(targetBranch, monthStr);
-      ledger.openingBalance = Number(document.getElementById('cash-opening-balance').value) || 0;
-      renderCashLedgerTable(false);
-    });
+    document.getElementById('cash-month-input').addEventListener('change', renderCashLedgerPage);
+    document.getElementById('cash-opening-balance').addEventListener('input', renderCashLedgerRowsOnly);
 
-    function getPrevMonthStr(monthStr) {
+    function getPreviousMonthStr(monthStr) {
       const [y, m] = monthStr.split('-').map(Number);
       const prevDate = new Date(y, m - 2, 1);
       const py = prevDate.getFullYear();
@@ -3580,116 +3602,117 @@
       const [year, month] = monthStr.split('-').map(Number);
       const daysInMonth = new Date(year, month, 0).getDate();
 
-      let running = record ? Number(record.openingBalance || 0) : 0;
+      let running = record ? (Number(record.openingBalance) || 0) : 0;
       const entries = record?.entries || {};
 
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dayStr = `${monthStr}-${String(d).padStart(2, '0')}`;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dStr = `${monthStr}-${String(day).padStart(2, '0')}`;
         const cashSales = state.transactions
-          .filter(t => t.status === 'Selesai' && t.paymentMethod === 'Tunai' && t.branch === branchName && t.dateStr === dayStr)
+          .filter(t => t.status === 'Selesai' && t.paymentMethod === 'Tunai' && normalizeDateStr(t.dateStr) === dStr && (branchName === 'ALL' || t.branch === branchName))
           .reduce((s, t) => s + Number(t.grandTotal), 0);
-        const dayExpense = state.expenses
-          .filter(e => e.branch === branchName && e.dateStr === dayStr)
+        const totalExp = state.expenses
+          .filter(e => normalizeDateStr(e.dateStr) === dStr && (branchName === 'ALL' || e.branch === branchName))
           .reduce((s, e) => s + Number(e.totalAmount), 0);
-
-        const manual = entries[dayStr] || { cashIn: 0, cashOut: 0 };
-        running = running + cashSales + (Number(manual.cashIn) || 0) - dayExpense - (Number(manual.cashOut) || 0);
+        const dayEntry = entries[dStr] || { cashIn: 0, cashOut: 0 };
+        running = running + cashSales + (Number(dayEntry.cashIn) || 0) - totalExp - (Number(dayEntry.cashOut) || 0);
       }
       return running;
     }
 
-    function ensureCashLedgerRecord(branchName, monthStr) {
-      const key = `${branchName}__${monthStr}`;
-      if (!state.cashLedger[key]) {
-        const prevMonth = getPrevMonthStr(monthStr);
-        const prevKey = `${branchName}__${prevMonth}`;
-        let inheritedOpening = 0;
-        if (state.cashLedger[prevKey]) {
-          inheritedOpening = computeMonthEndingBalance(branchName, prevMonth);
-        }
-        state.cashLedger[key] = {
-          openingBalance: inheritedOpening,
-          entries: {}
-        };
+    function renderCashLedgerPage() {
+      const monthStr = document.getElementById('cash-month-input').value || getCurrentMonthStr();
+      const branch = state.selectedBranch;
+      const key = `${branch}__${monthStr}`;
+      const prevMonth = getPreviousMonthStr(monthStr);
+      const prevKey = `${branch}__${prevMonth}`;
+
+      const openingInput = document.getElementById('cash-opening-balance');
+      const hint = document.getElementById('cash-prev-month-hint');
+
+      if (state.cashLedger[key] && state.cashLedger[key].openingBalance !== undefined) {
+        openingInput.value = state.cashLedger[key].openingBalance;
+        hint.textContent = '';
+      } else if (state.cashLedger[prevKey]) {
+        const prevEnding = computeMonthEndingBalance(branch, prevMonth);
+        openingInput.value = prevEnding;
+        hint.textContent = `(Otomatis dari saldo akhir ${prevMonth}: ${formatRupiah(prevEnding)})`;
+      } else {
+        openingInput.value = 0;
+        hint.textContent = '(Input manual pertama kali)';
       }
-      return state.cashLedger[key];
+
+      const isSaved = Boolean(state.cashLedger[key]);
+      const canEdit = isAdminUser() || !isSaved;
+      openingInput.disabled = !canEdit;
+      document.getElementById('cash-admin-lock-badge').textContent = !canEdit
+        ? 'Data tersimpan terkunci (Hanya Admin dapat mengubah/menghapus)'
+        : '';
+
+      renderCashLedgerRowsOnly();
     }
 
-    function renderCashLedgerTable(syncOpeningInput = true) {
-      const targetBranch = getActiveBranchKey();
+    function renderCashLedgerRowsOnly() {
       const monthStr = document.getElementById('cash-month-input').value || getCurrentMonthStr();
-      const admin = isAdminUser();
-      const ledger = ensureCashLedgerRecord(targetBranch, monthStr);
-
-      const prevMonth = getPrevMonthStr(monthStr);
-      const hasPrevMonth = Boolean(state.cashLedger[`${targetBranch}__${prevMonth}`]);
-      document.getElementById('cash-prev-month-hint').textContent = hasPrevMonth
-        ? `(Otomatis dari saldo akhir ${prevMonth})`
-        : `(Input manual awal)`;
-
-      const openingInp = document.getElementById('cash-opening-balance');
-      if (syncOpeningInput) {
-        openingInp.value = ledger.openingBalance;
-      }
-      // Only Admin can modify existing saved balances/entries, or initial setup if openingBalance is 0
-      openingInp.disabled = !admin && ledger.openingBalance > 0;
-      document.getElementById('cash-admin-lock-badge').textContent = admin
-        ? `Cabang: ${targetBranch} (Mode Edit Admin Aktif)`
-        : `Cabang: ${targetBranch} (Edit/Hapus tersimpan khusus Admin)`;
+      const branch = state.selectedBranch;
+      const key = `${branch}__${monthStr}`;
+      const record = state.cashLedger[key] || { entries: {} };
+      const isSaved = Boolean(state.cashLedger[key]);
+      const canEdit = isAdminUser() || !isSaved;
 
       const [year, month] = monthStr.split('-').map(Number);
       const daysInMonth = new Date(year, month, 0).getDate();
-      const tbody = document.getElementById('cash-ledger-tbody');
+      let runningBalance = Number(document.getElementById('cash-opening-balance').value) || 0;
 
-      let runningBalance = Number(ledger.openingBalance) || 0;
+      const tbody = document.getElementById('cash-ledger-tbody');
       const rowsHtml = [];
 
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dayStr = `${monthStr}-${String(d).padStart(2, '0')}`;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dStr = `${monthStr}-${String(day).padStart(2, '0')}`;
+
         const cashSales = state.transactions
-          .filter(t => t.status === 'Selesai' && t.paymentMethod === 'Tunai' && t.branch === targetBranch && t.dateStr === dayStr)
+          .filter(t => t.status === 'Selesai' && t.paymentMethod === 'Tunai' && normalizeDateStr(t.dateStr) === dStr && (branch === 'ALL' || t.branch === branch))
           .reduce((s, t) => s + Number(t.grandTotal), 0);
 
-        const dayExpense = state.expenses
-          .filter(e => e.branch === targetBranch && e.dateStr === dayStr)
+        const totalExpense = state.expenses
+          .filter(e => normalizeDateStr(e.dateStr) === dStr && (branch === 'ALL' || e.branch === branch))
           .reduce((s, e) => s + Number(e.totalAmount), 0);
 
-        const entry = ledger.entries[dayStr] || { cashIn: 0, cashOut: 0, note: '', saved: false };
-        const cashIn = Number(entry.cashIn) || 0;
-        const cashOut = Number(entry.cashOut) || 0;
+        const existingEntry = record.entries?.[dStr] || { cashIn: 0, cashOut: 0, note: '' };
+        const cashIn = Number(existingEntry.cashIn) || 0;
+        const cashOut = Number(existingEntry.cashOut) || 0;
+        const note = existingEntry.note || '';
 
-        runningBalance = runningBalance + cashSales + cashIn - dayExpense - cashOut;
-        const isLockedForBranch = !admin && entry.saved;
+        runningBalance = runningBalance + cashSales + cashIn - totalExpense - cashOut;
 
         rowsHtml.push(`
-          <tr class="hover:bg-slate-50/80">
-            <td class="p-3 font-bold text-slate-800 text-xs">${dayStr}</td>
+          <tr class="cash-day-row hover:bg-slate-50" data-date="${dStr}">
+            <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${dStr}</td>
             <td class="p-3 text-right font-bold text-emerald-600">${formatRupiah(cashSales)}</td>
-            <td class="p-3 text-right font-bold text-rose-600">${formatRupiah(dayExpense)}</td>
-            <td class="p-3 text-right">
-              <input type="number" min="0" value="${cashIn || ''}" placeholder="0" ${isLockedForBranch ? 'disabled' : ''}
-                onchange="updateCashDayField('${dayStr}', 'cashIn', this.value)"
-                class="w-32 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-right text-xs font-bold disabled:opacity-60" />
+            <td class="p-3 text-right font-bold text-rose-600">${formatRupiah(totalExpense)}</td>
+            <td class="p-3">
+              <input type="number" min="0" value="${cashIn}" ${!canEdit ? 'disabled' : ''}
+                oninput="onCashCellChange('${dStr}')"
+                class="cash-in-inp w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-right text-xs font-bold disabled:opacity-60" />
             </td>
-            <td class="p-3 text-right">
-              <input type="number" min="0" value="${cashOut || ''}" placeholder="0" ${isLockedForBranch ? 'disabled' : ''}
-                onchange="updateCashDayField('${dayStr}', 'cashOut', this.value)"
-                class="w-32 px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-right text-xs font-bold disabled:opacity-60" />
+            <td class="p-3">
+              <input type="number" min="0" value="${cashOut}" ${!canEdit ? 'disabled' : ''}
+                oninput="onCashCellChange('${dStr}')"
+                class="cash-out-inp w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-right text-xs font-bold disabled:opacity-60" />
             </td>
-            <td class="p-3 text-right font-extrabold ${runningBalance >= 0 ? 'text-brand-700' : 'text-red-600'}">
+            <td class="p-3 text-right font-extrabold ${runningBalance >= 0 ? 'text-brand-700' : 'text-red-600'} whitespace-nowrap">
               ${formatRupiah(runningBalance)}
             </td>
             <td class="p-3">
-              <input type="text" value="${entry.note || ''}" placeholder="Keterangan..." ${isLockedForBranch ? 'disabled' : ''}
-                onchange="updateCashDayField('${dayStr}', 'note', this.value)"
-                class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs disabled:opacity-60" />
+              <input type="text" value="${note}" ${!canEdit ? 'disabled' : ''} placeholder="Catatan..."
+                oninput="onCashCellChange('${dStr}')"
+                class="cash-note-inp w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs disabled:opacity-60" />
             </td>
             <td class="p-3 text-center">
-              ${admin ? `
-                <button type="button" onclick="resetCashDayEntry('${dayStr}')" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600" title="Hapus Input Baris Ini">
+              ${isAdminUser() ? `
+                <button type="button" onclick="resetCashDayEntry('${dStr}')" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600" title="Hapus/Reset Baris (Admin)">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                 </button>
-              ` : `<span class="text-xs text-slate-300">-</span>`}
+              ` : '<span class="text-xs text-slate-300">-</span>'}
             </td>
           </tr>
         `);
@@ -3699,80 +3722,94 @@
       lucide.createIcons();
     }
 
-    function updateCashDayField(dayStr, field, value) {
-      const targetBranch = getActiveBranchKey();
-      const monthStr = document.getElementById('cash-month-input').value;
-      const ledger = ensureCashLedgerRecord(targetBranch, monthStr);
-
-      if (!ledger.entries[dayStr]) {
-        ledger.entries[dayStr] = { cashIn: 0, cashOut: 0, note: '', saved: false };
+    function onCashCellChange(dStr) {
+      const monthStr = document.getElementById('cash-month-input').value || getCurrentMonthStr();
+      const branch = state.selectedBranch;
+      const key = `${branch}__${monthStr}`;
+      if (!state.cashLedger[key]) {
+        state.cashLedger[key] = {
+          branch,
+          monthStr,
+          openingBalance: Number(document.getElementById('cash-opening-balance').value) || 0,
+          entries: {}
+        };
       }
-      if (!isAdminUser() && ledger.entries[dayStr].saved) {
-        showToast('Data saldo tersimpan hanya dapat diubah oleh Admin.', 'error');
-        return;
-      }
-
-      ledger.entries[dayStr][field] = field === 'note' ? value : (Number(value) || 0);
-      renderCashLedgerTable(false);
+      const row = document.querySelector(`.cash-day-row[data-date="${dStr}"]`);
+      if (!row) return;
+      state.cashLedger[key].entries[dStr] = {
+        cashIn: Number(row.querySelector('.cash-in-inp').value) || 0,
+        cashOut: Number(row.querySelector('.cash-out-inp').value) || 0,
+        note: row.querySelector('.cash-note-inp').value
+      };
+      renderCashLedgerRowsOnly();
     }
 
-    async function resetCashDayEntry(dayStr) {
+    function resetCashDayEntry(dStr) {
       if (!isAdminUser()) return;
-      const targetBranch = getActiveBranchKey();
-      const monthStr = document.getElementById('cash-month-input').value;
-      const ledger = ensureCashLedgerRecord(targetBranch, monthStr);
-      delete ledger.entries[dayStr];
-      await postToGoogleSheets('SAVE_CASH_LEDGER', {
-        branch: targetBranch,
-        monthStr,
-        openingBalance: ledger.openingBalance,
-        entries: ledger.entries
-      });
-      renderCashLedgerTable(false);
-      showToast(`Baris saldo tanggal ${dayStr} direset.`, 'info');
+      const monthStr = document.getElementById('cash-month-input').value || getCurrentMonthStr();
+      const branch = state.selectedBranch;
+      const key = `${branch}__${monthStr}`;
+      if (state.cashLedger[key]?.entries?.[dStr]) {
+        delete state.cashLedger[key].entries[dStr];
+        renderCashLedgerRowsOnly();
+        postToGoogleSheets('SAVE_CASH_LEDGER', state.cashLedger[key]);
+        showToast(`Entri kas tanggal ${dStr} direset oleh Admin.`, 'info');
+      }
     }
 
-    async function saveCashLedgerData() {
-      const targetBranch = getActiveBranchKey();
-      const monthStr = document.getElementById('cash-month-input').value;
-      const ledger = ensureCashLedgerRecord(targetBranch, monthStr);
-      ledger.openingBalance = Number(document.getElementById('cash-opening-balance').value) || 0;
+    function saveCashLedgerData() {
+      const monthStr = document.getElementById('cash-month-input').value || getCurrentMonthStr();
+      const branch = state.selectedBranch;
+      const key = `${branch}__${monthStr}`;
+      const openingBalance = Number(document.getElementById('cash-opening-balance').value) || 0;
 
-      // Mark entries with input as saved
-      Object.keys(ledger.entries).forEach(d => {
-        const e = ledger.entries[d];
-        if ((e.cashIn || 0) > 0 || (e.cashOut || 0) > 0 || (e.note || '').trim() !== '') {
-          e.saved = true;
+      const entries = {};
+      document.querySelectorAll('.cash-day-row').forEach(row => {
+        const dStr = row.dataset.date;
+        const cashIn = Number(row.querySelector('.cash-in-inp').value) || 0;
+        const cashOut = Number(row.querySelector('.cash-out-inp').value) || 0;
+        const note = row.querySelector('.cash-note-inp').value.trim();
+        if (cashIn > 0 || cashOut > 0 || note) {
+          entries[dStr] = { cashIn, cashOut, note };
         }
       });
 
-      await postToGoogleSheets('SAVE_CASH_LEDGER', {
-        branch: targetBranch,
+      state.cashLedger[key] = {
+        branch,
         monthStr,
-        openingBalance: ledger.openingBalance,
-        entries: ledger.entries
-      });
+        openingBalance,
+        entries
+      };
 
-      renderCashLedgerTable(true);
-      showToast(`Saldo Tunai ${targetBranch} (${monthStr}) berhasil disimpan ke database!`, 'success');
+      postToGoogleSheets('SAVE_CASH_LEDGER', state.cashLedger[key]);
+      renderCashLedgerPage();
+      showToast(`Saldo Tunai bulan ${monthStr} berhasil disimpan ke database!`, 'success');
     }
 
-    // ==================== INITIALIZATION ====================
-    window.addEventListener('DOMContentLoaded', async () => {
-      const hasSavedData = loadLocalState();
-      if (!hasSavedData) {
+    // ==================== GLOBAL REFRESH & INITIALIZATION ====================
+    function refreshAllViews() {
+      renderPOSCategories();
+      renderPOSMenuGrid();
+      renderPOSCart();
+      renderTransactionHistory();
+      renderManageMenuTable();
+      renderSavedExpenses();
+      renderOnlineSalesTable();
+      if (isAdminUser()) renderReportsPage();
+      loadSettingsForm();
+      renderCashLedgerPage();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const hasSaved = loadLocalState();
+      if (!hasSaved) {
         seedDummyData();
         saveLocalState();
-      } else {
-        state.branches.forEach(b => getBranchConfig(b));
       }
-      initIngredientsDatalist();
-      addExpenseRow();
+      initExpenseForm();
       lucide.createIcons();
-
-      // Jika URL Apps Script tersimpan, tarik data terbaru (termasuk user/password terbaru) sebelum login
       if (state.appsScriptUrl) {
-        await syncFromGoogleSheets(true);
+        syncFromGoogleSheets(true);
       }
     });
   </script>
