@@ -980,24 +980,60 @@
         </div>
 
         <!-- Opening Balance & Save Bar -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div class="flex-1 max-w-md">
-            <label class="block text-xs font-bold text-slate-600 mb-1">
-              Saldo Awal Bulan Ini (Rp)
-              <span id="cash-prev-month-hint" class="text-brand-600 font-semibold ml-1"></span>
-            </label>
-            <input type="number" id="cash-opening-balance" min="0" value="0"
-              class="w-full px-4 py-3 bg-brand-50/50 border border-brand-300 rounded-xl font-extrabold text-lg text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600" />
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-5">
+          <!-- Baris 1: Saldo Awal -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-100">
+            <div class="flex-1 max-w-md">
+              <label class="block text-xs font-bold text-slate-600 mb-1">
+                Saldo Awal Bulan Ini (Rp)
+                <span id="cash-prev-month-hint" class="text-brand-600 font-semibold ml-1"></span>
+              </label>
+              <input type="number" id="cash-opening-balance" min="0" value="0"
+                class="w-full px-4 py-3 bg-brand-50/50 border border-brand-300 rounded-xl font-extrabold text-lg text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600" />
+            </div>
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="saveCashOpeningOnly()" class="px-6 py-3.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm rounded-xl flex items-center gap-2 transition">
+                <i data-lucide="check" class="w-4 h-4"></i>
+                <span>Simpan Saldo Awal</span>
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-3">
-            <button type="button" onclick="saveCashLedgerData()" class="px-7 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-brand-600/25 flex items-center gap-2 transition">
-              <i data-lucide="save" class="w-5 h-5"></i>
-              <span>Save Saldo Tunai</span>
-            </button>
+
+          <!-- Baris 2: Input Manual Uang Masuk, Uang Keluar, Keterangan & Tombol Save -->
+          <div>
+            <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2.5">Input Mutasi Kas Harian (Uang Masuk / Uang Keluar)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal</label>
+                <input type="date" id="cash-entry-date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Uang Masuk (Rp)</label>
+                <input type="number" id="cash-entry-in" min="0" value="0" placeholder="0"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-brand-600" />
+              </div>
+              <div class="lg:col-span-3">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Uang Keluar (Rp)</label>
+                <input type="number" id="cash-entry-out" min="0" value="0" placeholder="0"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-rose-700 focus:outline-none focus:ring-2 focus:ring-brand-600" />
+              </div>
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Keterangan</label>
+                <input type="text" id="cash-entry-note" placeholder="Contoh: Setoran kas..."
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-600" />
+              </div>
+              <div class="lg:col-span-2">
+                <button type="button" id="cash-entry-save-btn" onclick="saveCashManualEntry()"
+                  class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-sm rounded-xl shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                  <span>Save</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Daily Cash Ledger Table -->
+        <!-- Daily Cash Ledger Table (Read-Only Display) -->
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
           <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <span class="text-xs font-bold text-slate-600">Rumus: Saldo = Saldo Awal/Hari Sebelumnya + Penjualan Tunai + Uang Masuk - Total Belanja - Uang Keluar</span>
@@ -1654,8 +1690,34 @@
         if (json.status === 'success') {
           if (json.branches?.length) state.branches = json.branches;
           if (json.users?.length) state.users = json.users;
-          if (json.categories?.length) state.categories = json.categories;
-          if (json.menus?.length) state.menus = json.menus;
+          if (Array.isArray(json.categories) && json.categories.length > 0) {
+            state.categories = json.categories.map((c, idx) => ({
+              id: String(c.id || ('cat-' + idx)),
+              branch: String(c.branch || 'ALL'),
+              name: String(c.name || ''),
+              sortOrder: Number(c.sortOrder) || (idx + 1)
+            }));
+          }
+          if (Array.isArray(json.menus) && json.menus.length > 0) {
+            state.menus = json.menus.map((m, idx) => {
+              let bp = {};
+              if (m.branchPrices && typeof m.branchPrices === 'object') {
+                bp = m.branchPrices;
+              } else if (typeof m.branchPricesJson === 'string') {
+                try { bp = JSON.parse(m.branchPricesJson || '{}'); } catch (e) { bp = {}; }
+              }
+              return {
+                id: String(m.id || ('m-' + idx)),
+                branch: String(m.branch || 'ALL'),
+                name: String(m.name || ''),
+                category: String(m.category || 'Lain-lain'),
+                price: Number(m.price) || 0,
+                branchPrices: bp,
+                image: String(m.image || ''),
+                sortOrder: Number(m.sortOrder) || (idx + 1)
+              };
+            });
+          }
           if (Array.isArray(json.transactions)) {
             state.transactions = json.transactions.map(t => ({
               ...t,
@@ -1697,10 +1759,6 @@
       e.preventDefault();
       const uname = document.getElementById('login-username').value.trim();
       const pwd = document.getElementById('login-password').value.trim();
-
-      if (state.appsScriptUrl) {
-        await syncFromGoogleSheets(true);
-      }
 
       const found = state.users.find(u => u.username.toLowerCase() === uname.toLowerCase() && String(u.password) === pwd);
       if (!found) {
@@ -2635,6 +2693,7 @@
       sorted[targetIdx].sortOrder = temp;
 
       state.menus = sorted;
+      saveLocalState();
       renderManageMenuTable();
       renderPOSMenuGrid();
       postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
@@ -2745,6 +2804,7 @@
       }
 
       closeModal('menu-form-modal');
+      saveLocalState();
       renderManageMenuTable();
       renderPOSMenuGrid();
       postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
@@ -2763,6 +2823,7 @@
         isDanger: true,
         onConfirm: () => {
           state.menus = state.menus.filter(x => x.id !== menuId);
+          saveLocalState();
           renderManageMenuTable();
           renderPOSMenuGrid();
           postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
@@ -2824,7 +2885,7 @@
         return;
       }
 
-      const maxOrder = state.categories.reduce((max, c) => Math.max(max, c.sortOrder), 0);
+      const maxOrder = state.categories.reduce((max, c) => Math.max(max, Number(c.sortOrder) || 0), 0);
       state.categories.push({
         id: 'cat-' + Date.now(),
         branch: targetBranch,
@@ -2832,6 +2893,7 @@
         sortOrder: maxOrder + 1
       });
       input.value = '';
+      saveLocalState();
       renderCategoryManageList();
       renderManageMenuTable();
       renderPOSCategories();
@@ -2849,6 +2911,7 @@
       visible[idx].sortOrder = visible[target].sortOrder;
       visible[target].sortOrder = temp;
 
+      saveLocalState();
       renderCategoryManageList();
       renderPOSCategories();
       postToGoogleSheets('SYNC_MENUS_AND_CATEGORIES', { menus: state.menus, categories: state.categories });
@@ -2861,6 +2924,7 @@
         return;
       }
       state.categories = state.categories.filter(c => c.id !== catId);
+      saveLocalState();
       renderCategoryManageList();
       renderManageMenuTable();
       renderPOSCategories();
@@ -3585,7 +3649,17 @@
 
     // ==================== MODULE 8: SALDO TUNAI BULANAN ====================
     document.getElementById('cash-month-input').value = getCurrentMonthStr();
-    document.getElementById('cash-month-input').addEventListener('change', renderCashLedgerPage);
+    document.getElementById('cash-entry-date').value = getTodayStr();
+    document.getElementById('cash-month-input').addEventListener('change', () => {
+      const m = document.getElementById('cash-month-input').value;
+      if (m) {
+        const curEntryDate = document.getElementById('cash-entry-date').value;
+        if (!curEntryDate.startsWith(m)) {
+          document.getElementById('cash-entry-date').value = `${m}-01`;
+        }
+      }
+      renderCashLedgerPage();
+    });
     document.getElementById('cash-opening-balance').addEventListener('input', renderCashLedgerRowsOnly);
 
     function getPreviousMonthStr(monthStr) {
@@ -3641,11 +3715,10 @@
         hint.textContent = '(Input manual pertama kali)';
       }
 
-      const isSaved = Boolean(state.cashLedger[key]);
-      const canEdit = isAdminUser() || !isSaved;
-      openingInput.disabled = !canEdit;
-      document.getElementById('cash-admin-lock-badge').textContent = !canEdit
-        ? 'Data tersimpan terkunci (Hanya Admin dapat mengubah/menghapus)'
+      const hasOpeningSaved = Boolean(state.cashLedger[key] && state.cashLedger[key].openingLocked);
+      openingInput.disabled = !isAdminUser() && hasOpeningSaved;
+      document.getElementById('cash-admin-lock-badge').textContent = !isAdminUser()
+        ? 'Hanya Admin dapat mengubah/mereset data yang sudah tersimpan'
         : '';
 
       renderCashLedgerRowsOnly();
@@ -3656,8 +3729,6 @@
       const branch = state.selectedBranch;
       const key = `${branch}__${monthStr}`;
       const record = state.cashLedger[key] || { entries: {} };
-      const isSaved = Boolean(state.cashLedger[key]);
-      const canEdit = isAdminUser() || !isSaved;
 
       const [year, month] = monthStr.split('-').map(Number);
       const daysInMonth = new Date(year, month, 0).getDate();
@@ -3689,24 +3760,12 @@
             <td class="p-3 font-bold text-slate-800 whitespace-nowrap">${dStr}</td>
             <td class="p-3 text-right font-bold text-emerald-600">${formatRupiah(cashSales)}</td>
             <td class="p-3 text-right font-bold text-rose-600">${formatRupiah(totalExpense)}</td>
-            <td class="p-3">
-              <input type="number" min="0" value="${cashIn}" ${!canEdit ? 'disabled' : ''}
-                oninput="onCashCellChange('${dStr}')"
-                class="cash-in-inp w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-right text-xs font-bold disabled:opacity-60" />
-            </td>
-            <td class="p-3">
-              <input type="number" min="0" value="${cashOut}" ${!canEdit ? 'disabled' : ''}
-                oninput="onCashCellChange('${dStr}')"
-                class="cash-out-inp w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-right text-xs font-bold disabled:opacity-60" />
-            </td>
+            <td class="p-3 text-right font-bold text-slate-800">${cashIn > 0 ? formatRupiah(cashIn) : 'Rp 0'}</td>
+            <td class="p-3 text-right font-bold text-slate-800">${cashOut > 0 ? formatRupiah(cashOut) : 'Rp 0'}</td>
             <td class="p-3 text-right font-extrabold ${runningBalance >= 0 ? 'text-brand-700' : 'text-red-600'} whitespace-nowrap">
               ${formatRupiah(runningBalance)}
             </td>
-            <td class="p-3">
-              <input type="text" value="${note}" ${!canEdit ? 'disabled' : ''} placeholder="Catatan..."
-                oninput="onCashCellChange('${dStr}')"
-                class="cash-note-inp w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs disabled:opacity-60" />
-            </td>
+            <td class="p-3 text-xs text-slate-600">${note || '-'}</td>
             <td class="p-3 text-center">
               ${isAdminUser() ? `
                 <button type="button" onclick="resetCashDayEntry('${dStr}')" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600" title="Hapus/Reset Baris (Admin)">
@@ -3722,26 +3781,68 @@
       lucide.createIcons();
     }
 
-    function onCashCellChange(dStr) {
+    function saveCashOpeningOnly() {
       const monthStr = document.getElementById('cash-month-input').value || getCurrentMonthStr();
       const branch = state.selectedBranch;
       const key = `${branch}__${monthStr}`;
+      const openingBalance = Number(document.getElementById('cash-opening-balance').value) || 0;
+
       if (!state.cashLedger[key]) {
-        state.cashLedger[key] = {
-          branch,
-          monthStr,
-          openingBalance: Number(document.getElementById('cash-opening-balance').value) || 0,
-          entries: {}
-        };
+        state.cashLedger[key] = { branch, monthStr, openingBalance, openingLocked: true, entries: {} };
+      } else {
+        if (!isAdminUser() && state.cashLedger[key].openingLocked) {
+          showToast('Saldo awal sudah tersimpan. Hanya Admin yang dapat mengubahnya.', 'error');
+          return;
+        }
+        state.cashLedger[key].openingBalance = openingBalance;
+        state.cashLedger[key].openingLocked = true;
       }
-      const row = document.querySelector(`.cash-day-row[data-date="${dStr}"]`);
-      if (!row) return;
-      state.cashLedger[key].entries[dStr] = {
-        cashIn: Number(row.querySelector('.cash-in-inp').value) || 0,
-        cashOut: Number(row.querySelector('.cash-out-inp').value) || 0,
-        note: row.querySelector('.cash-note-inp').value
-      };
-      renderCashLedgerRowsOnly();
+
+      saveLocalState();
+      postToGoogleSheets('SAVE_CASH_LEDGER', state.cashLedger[key]);
+      renderCashLedgerPage();
+      showToast(`Saldo Awal bulan ${monthStr} berhasil disimpan!`, 'success');
+    }
+
+    function saveCashManualEntry() {
+      const entryDate = document.getElementById('cash-entry-date').value || getTodayStr();
+      const monthStr = entryDate.slice(0, 7);
+      const branch = state.selectedBranch;
+      const key = `${branch}__${monthStr}`;
+
+      const cashIn = Number(document.getElementById('cash-entry-in').value) || 0;
+      const cashOut = Number(document.getElementById('cash-entry-out').value) || 0;
+      const note = document.getElementById('cash-entry-note').value.trim();
+
+      if (cashIn === 0 && cashOut === 0 && !note) {
+        showToast('Isi nominal Uang Masuk, Uang Keluar, atau Keterangan terlebih dahulu.', 'warning');
+        return;
+      }
+
+      if (!state.cashLedger[key]) {
+        const openingBalance = monthStr === (document.getElementById('cash-month-input').value || getCurrentMonthStr())
+          ? (Number(document.getElementById('cash-opening-balance').value) || 0)
+          : 0;
+        state.cashLedger[key] = { branch, monthStr, openingBalance, entries: {} };
+      }
+
+      const existing = state.cashLedger[key].entries?.[entryDate];
+      if (existing && (existing.cashIn > 0 || existing.cashOut > 0 || existing.note) && !isAdminUser()) {
+        showToast(`Data kas tanggal ${entryDate} sudah tersimpan. Hanya Admin yang dapat mengubahnya.`, 'error');
+        return;
+      }
+
+      state.cashLedger[key].entries[entryDate] = { cashIn, cashOut, note };
+
+      document.getElementById('cash-entry-in').value = 0;
+      document.getElementById('cash-entry-out').value = 0;
+      document.getElementById('cash-entry-note').value = '';
+      document.getElementById('cash-month-input').value = monthStr;
+
+      saveLocalState();
+      postToGoogleSheets('SAVE_CASH_LEDGER', state.cashLedger[key]);
+      renderCashLedgerPage();
+      showToast(`Mutasi kas tanggal ${entryDate} berhasil disimpan ke tabel!`, 'success');
     }
 
     function resetCashDayEntry(dStr) {
@@ -3751,6 +3852,7 @@
       const key = `${branch}__${monthStr}`;
       if (state.cashLedger[key]?.entries?.[dStr]) {
         delete state.cashLedger[key].entries[dStr];
+        saveLocalState();
         renderCashLedgerRowsOnly();
         postToGoogleSheets('SAVE_CASH_LEDGER', state.cashLedger[key]);
         showToast(`Entri kas tanggal ${dStr} direset oleh Admin.`, 'info');
